@@ -172,7 +172,7 @@ class Post_Type {
 	/**
 	 * Hide campaign emails from the publications archive by default.
 	 *
-	 * Editors can uncheck "Hide on Publications Archive" to opt a campaign
+	 * Editors can uncheck "Hide on publications archive" to opt a campaign
 	 * into /publications; publication-listing only applies defaults when
 	 * `_post_visibility` is empty on first post init.
 	 *
@@ -393,7 +393,7 @@ class Post_Type {
 				// listed here: the campaign CPT registers at init/20, after those
 				// taxonomies bind to their enabled post types (bylines at init/5,
 				// publication-listing at init/10, workflow-status at init/11).
-				// Without this, Hide on Publications Archive and workflow status
+				// Without this, Hide on publications archive and workflow status
 				// look saved in the editor but are dropped by REST on reload, and
 				// the enforced list byline is never indexed by ElasticPress.
 				'taxonomies'      => array( self::TAXONOMY, 'category', '_post_visibility', 'workflow-status', 'bylines' ),
