@@ -196,7 +196,7 @@ class Plugin {
 		// Register the block.json prcEmailHtml metadata injection.
 		$this->loader->add_filter( 'block_type_metadata', 'PRC\Platform\Email_Builder\Email_Block_Resolver', 'inject_metadata_into_supports' );
 
-		// Fire the registration action at init priority 5, mirroring markdown-for-agents.
+		// Fire the registration action at init priority 5, mirroring Content for Agents.
 		$this->loader->add_action( 'init', $this, 'fire_register_email_callbacks', 5 );
 		$this->loader->add_action( 'init', $this, 'fire_register_audience_builders', 5 );
 

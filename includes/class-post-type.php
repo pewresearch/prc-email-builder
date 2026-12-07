@@ -345,7 +345,7 @@ class Post_Type {
 			'thumbnail',
 			'custom-fields',
 			'revisions',
-			'prc-markdown-for-agents',
+			'content-for-agents',
 			'prc-publication-listing',
 			'prc-post-publish-pipeline',
 			'prc-schema-seo',

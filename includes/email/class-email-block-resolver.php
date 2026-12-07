@@ -15,8 +15,7 @@ use WP_Block_Type_Registry;
  * Resolves block-level email-HTML behavior from block.json metadata.
  *
  * Blocks may declare a `prcEmailHtml` key in their block.json that is
- * injected into `supports` at registration time (same mechanism as
- * prc-markdown-for-agents uses for `prcMarkdownForAgents`).
+ * injected into `supports` at registration time.
  *
  * Supported block.json metadata contract:
  * - prcEmailHtml.callback: callable string (e.g. 'My\Plugin\Class::method')
