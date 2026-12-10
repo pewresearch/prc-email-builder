@@ -9,6 +9,8 @@ declare(strict_types=1);
 
 namespace PRC\Platform\Email_Builder;
 
+use PRC\Primitives\REST_Privacy\Private_Posts_Controller;
+
 /**
  * Registers email campaign and transactional CPTs, prc_newsletter_list taxonomy,
  * and associated post meta exposed to the REST API / block editor.
@@ -403,7 +405,7 @@ class Post_Type {
 		register_post_type(
 			self::TRANSACTIONAL_POST_TYPE,
 			array(
-				'labels'          => array(
+				'labels'                => array(
 					'name'               => 'Transactional Emails',
 					'singular_name'      => 'Transactional Email',
 					'add_new_item'       => 'Add New Transactional Email',
@@ -415,15 +417,16 @@ class Post_Type {
 					'not_found_in_trash' => 'No transactional emails found in Trash',
 					'menu_name'          => 'Transactional',
 				),
-				'public'          => false,
-				'show_ui'         => true,
-				'show_in_menu'    => 'edit.php?post_type=' . self::CAMPAIGN_POST_TYPE,
-				'show_in_rest'    => true,
-				'supports'        => $transactional_supports,
-				'has_archive'     => false,
-				'rewrite'         => false,
-				'capability_type' => 'post',
-				'taxonomies'      => array( 'category', 'workflow-status' ),
+				'public'                => false,
+				'show_ui'               => true,
+				'show_in_menu'          => 'edit.php?post_type=' . self::CAMPAIGN_POST_TYPE,
+				'show_in_rest'          => true,
+				'rest_controller_class' => Private_Posts_Controller::class,
+				'supports'              => $transactional_supports,
+				'has_archive'           => false,
+				'rewrite'               => false,
+				'capability_type'       => 'post',
+				'taxonomies'            => array( 'category', 'workflow-status' ),
 			)
 		);
 	}
@@ -601,7 +604,7 @@ class Post_Type {
 	}
 
 	/**
-	 * Register term meta for prc_newsletter_list (exposed to REST for the editor sidebar).
+	 * Register term meta for prc_newsletter_list (exposed to REST in edit context for the editor sidebar).
 	 */
 	private function register_term_meta(): void {
 		$sanitizers = array(
@@ -628,7 +631,13 @@ class Post_Type {
 					'type'              => 'string',
 					'description'       => $description,
 					'single'            => true,
-					'show_in_rest'      => true,
+					// Edit context only: newsletter list terms are publicly queryable.
+					'show_in_rest'      => array(
+						'schema' => array(
+							'type'    => 'string',
+							'context' => array( 'edit' ),
+						),
+					),
 					'default'           => '',
 					'sanitize_callback' => $sanitizers[ $key ] ?? 'sanitize_text_field',
 					'auth_callback'     => fn() => current_user_can( 'edit_posts' ),
@@ -654,7 +663,14 @@ class Post_Type {
 					'single'            => true,
 					'type'              => 'string',
 					'description'       => $description,
-					'show_in_rest'      => true,
+					// Edit context only: campaigns are public, and this meta is
+					// ESP linkage, send state, and recipient configuration.
+					'show_in_rest'      => array(
+						'schema' => array(
+							'type'    => 'string',
+							'context' => array( 'edit' ),
+						),
+					),
 					// Linkage is server-written on publish. Revisions must not
 					// snapshot an empty ID and restore it over a live campaign.
 					'revisions_enabled' => ! $is_linkage,

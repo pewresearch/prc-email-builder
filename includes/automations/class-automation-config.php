@@ -75,7 +75,7 @@ class Automation_Config {
 				'sanitize_callback' => array( __CLASS__, 'sanitize' ),
 				'auth_callback'     => fn() => current_user_can( 'edit_posts' ),
 				'show_in_rest'      => array(
-					'schema' => self::rest_schema(),
+					'schema' => array_merge( self::rest_schema(), array( 'context' => array( 'edit' ) ) ),
 				),
 			)
 		);
