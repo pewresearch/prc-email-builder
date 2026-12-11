@@ -1,5 +1,18 @@
 # @prc/email-builder
 
+## 1.9.0
+
+### Minor Changes
+
+- 645d87b: Shared DataViews lists can now offer the DataViews "Activity" layout: a timeline of items with the title, an optional description line, and the visible fields underneath. A list opts in with an `activity` entry in its list config (`true`, or `array( 'descriptionField' => '<field id>' )`). All Posts and email Campaigns turn it on; Campaigns shows the subject line under each title. The chosen layout is saved with the rest of the list appearance, and a `layout=<type>` query arg opens a list in that layout. A saved layout that a list does not offer falls back to the default.
+
+### Patch Changes
+
+- c4ed0fa: Admin lists, data forms, and settings screens now run on DataViews 22.1, the version that ships with Gutenberg 24.5. Row and bulk actions in admin lists show text labels such as "Edit" and "Move to trash" instead of icons.
+- f744a69: The Contacts, Charts, Chart Templates, and Email (Campaigns, Transactional, Audiences) DataViews lists now declare their fields once in PHP through the shell's Entity Fields bridge. Labels, filter options, and sort settings come from PHP. Renders and value getters come from the chart and email field modules; Contacts needs no module. The duplicated gender, chart type, and send status options in the list boot data are gone.
+- Updated dependencies [c4ed0fa]
+    - @prc/components@1.3.5
+
 ## 1.6.3
 
 ### Patch Changes
