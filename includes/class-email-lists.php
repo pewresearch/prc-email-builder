@@ -25,6 +25,8 @@ class Email_Lists {
 	public const AUDIENCES_PAGE_SLUG     = 'prc-email-builder-audiences';
 	public const AUDIENCE_LIST_ID        = 'prc_email_audience';
 	public const SCRIPT_HANDLE           = 'prc-email-builder-admin-dataview';
+	public const FIELD_MODULE            = '@prc/email-builder/admin-dataview-fields';
+	private const FIELD_MODULE_PATH      = '/build/admin-dataview-fields/index.js';
 
 	/**
 	 * Bind list registration, assets, and provider localization.
@@ -33,6 +35,8 @@ class Email_Lists {
 	 */
 	public function __construct( Loader $loader ) {
 		$loader->add_action( 'prc_wp_admin_dataview_register_lists', $this, 'register_lists' );
+		$loader->add_action( 'prc_wp_admin_dataview_register_fields', $this, 'register_fields' );
+		$loader->add_action( 'init', $this, 'register_field_module' );
 		$loader->add_action( 'admin_enqueue_scripts', $this, 'enqueue_provider_assets', 20 );
 		$loader->add_filter( 'prc_wp_admin_dataview_localize', $this, 'localize_provider', 10, 2 );
 	}
@@ -103,6 +107,7 @@ class Email_Lists {
 				'postTypeScope'        => 'campaign',
 				'duplicate'            => $duplicate,
 				'refreshIntervalMs'    => 60000,
+				'activity'             => array( 'descriptionField' => 'subject' ),
 			)
 		);
 
@@ -138,6 +143,198 @@ class Email_Lists {
 					'direction' => 'desc',
 				),
 			)
+		);
+	}
+
+	/**
+	 * Declare the Campaigns, Transactional, and Audiences list fields. Renders
+	 * live in the field module.
+	 *
+	 * @hook prc_wp_admin_dataview_register_fields
+	 *
+	 * @param object $fields Entity Fields bridge.
+	 */
+	public function register_fields( $fields ): void {
+		$newsletter_lists = array_map(
+			static fn( array $term ): array => array(
+				'value' => $term['slug'],
+				'label' => $term['label'],
+			),
+			$this->get_newsletter_list_terms()
+		);
+
+		foreach ( array( 'campaign', 'txn' ) as $scope ) {
+			$post_type = 'txn' === $scope ? Post_Type::TRANSACTIONAL_POST_TYPE : Post_Type::CAMPAIGN_POST_TYPE;
+			$defs      = array();
+
+			if ( 'campaign' === $scope ) {
+				$defs[] = array(
+					'id'            => 'newsletterLists',
+					'label'         => __( 'Newsletter List', 'prc-email-builder' ),
+					'elements'      => $newsletter_lists,
+					'filterBy'      => array(
+						'operators' => array( 'isAny' ),
+						'isPrimary' => true,
+					),
+					'enableSorting' => false,
+				);
+			}
+
+			$defs[] = array(
+				'id'            => 'sendStatus',
+				'label'         => __( 'Send Status', 'prc-email-builder' ),
+				'elements'      => Send_Status::library_filter_options( $scope ),
+				'filterBy'      => array( 'operators' => array( 'isAny' ) ),
+				'enableSorting' => false,
+			);
+			$defs[] = array(
+				'id'            => 'openRate',
+				'label'         => __( 'Open rate', 'prc-email-builder' ),
+				'enableSorting' => true,
+			);
+			$defs[] = array(
+				'id'            => 'clickRate',
+				'label'         => __( 'Click rate', 'prc-email-builder' ),
+				'enableSorting' => true,
+			);
+			$defs[] = array(
+				'id'            => 'stats',
+				'label'         => __( 'Stats', 'prc-email-builder' ),
+				'enableSorting' => false,
+				'enableHiding'  => true,
+			);
+			$defs[] = array(
+				'id'                 => 'subject',
+				'type'               => 'text',
+				'label'              => __( 'Subject', 'prc-email-builder' ),
+				'readOnly'           => true,
+				'enableGlobalSearch' => false,
+				'enableSorting'      => false,
+			);
+			$defs[] = array(
+				'id'            => 'modified',
+				'type'          => 'datetime',
+				'label'         => __( 'Last Modified', 'prc-email-builder' ),
+				'enableSorting' => true,
+			);
+
+			$fields->register( 'prc-email-builder', $post_type, $defs, self::FIELD_MODULE );
+		}
+
+		$fields->register( 'prc-email-builder', self::AUDIENCE_LIST_ID, $this->get_audience_fields(), self::FIELD_MODULE );
+	}
+
+	/**
+	 * Audiences list fields.
+	 *
+	 * @return array<int, array<string, mixed>>
+	 */
+	private function get_audience_fields(): array {
+		$builders = array(
+			array(
+				'value' => 'mailchimp',
+				'label' => __( 'Mailchimp', 'prc-email-builder' ),
+			),
+		);
+		foreach ( Audience_Builder_Registry::to_js() as $builder ) {
+			$builders[] = array(
+				'value' => $builder['slug'],
+				'label' => $builder['label'],
+			);
+		}
+		$builders[] = array(
+			'value' => 'other',
+			'label' => __( 'Other', 'prc-email-builder' ),
+		);
+
+		$read_only = static fn( string $id, string $label, array $extra = array() ): array => array_merge(
+			array(
+				'id'            => $id,
+				'label'         => $label,
+				'readOnly'      => true,
+				'enableSorting' => false,
+				'filterBy'      => false,
+			),
+			$extra
+		);
+
+		return array(
+			$read_only(
+				'recordType',
+				__( 'Type', 'prc-email-builder' ),
+				array(
+					'elements' => array(
+						array(
+							'value' => 'newsletter-list',
+							'label' => __( 'Newsletter list', 'prc-email-builder' ),
+						),
+						array(
+							'value' => 'audience',
+							'label' => __( 'Recipient list', 'prc-email-builder' ),
+						),
+						array(
+							'value' => 'job',
+							'label' => __( 'Building', 'prc-email-builder' ),
+						),
+					),
+					'filterBy' => array(
+						'operators' => array( 'isAny' ),
+						'isPrimary' => true,
+					),
+				)
+			),
+			$read_only( 'status', __( 'Status', 'prc-email-builder' ) ),
+			$read_only(
+				'count',
+				__( 'Recipients', 'prc-email-builder' ),
+				array(
+					'type'          => 'integer',
+					'enableSorting' => true,
+				)
+			),
+			$read_only(
+				'builder',
+				__( 'Built from', 'prc-email-builder' ),
+				array(
+					'elements' => $builders,
+					'filterBy' => array( 'operators' => array( 'isAny' ) ),
+				)
+			),
+			$read_only( 'sentCount', __( 'Sent', 'prc-email-builder' ), array( 'type' => 'integer' ) ),
+			$read_only( 'avgOpenRate', __( 'Avg. open', 'prc-email-builder' ) ),
+			$read_only( 'avgClickRate', __( 'Avg. click', 'prc-email-builder' ) ),
+			$read_only( 'lastSentAt', __( 'Last sent', 'prc-email-builder' ), array( 'type' => 'datetime' ) ),
+			$read_only( 'sourceTitle', __( 'Source', 'prc-email-builder' ) ),
+			$read_only( 'verification', __( 'Verification', 'prc-email-builder' ) ),
+			$read_only(
+				'builtAt',
+				__( 'Built', 'prc-email-builder' ),
+				array(
+					'type'          => 'datetime',
+					'enableSorting' => true,
+				)
+			),
+			$read_only( 'referenceCount', __( 'Used by emails', 'prc-email-builder' ), array( 'type' => 'integer' ) ),
+			$read_only( 'id', __( 'Key', 'prc-email-builder' ), array( 'type' => 'text' ) ),
+		);
+	}
+
+	/**
+	 * Register the script module with the JS parts of the list fields.
+	 *
+	 * @hook init
+	 */
+	public function register_field_module(): void {
+		$path = PRC_EMAIL_BUILDER_DIR . self::FIELD_MODULE_PATH;
+		if ( ! file_exists( $path ) ) {
+			return;
+		}
+
+		wp_register_script_module(
+			self::FIELD_MODULE,
+			plugins_url( self::FIELD_MODULE_PATH, PRC_EMAIL_BUILDER_FILE ),
+			array(),
+			(string) filemtime( $path )
 		);
 	}
 
@@ -189,7 +386,6 @@ class Email_Lists {
 			'transactionalNewUrl'         => esc_url_raw( admin_url( 'post-new.php?post_type=' . Post_Type::TRANSACTIONAL_POST_TYPE ) ),
 			'postTypeScope'               => $scope,
 			'newsletterLists'             => $this->get_newsletter_list_terms(),
-			'sendStatuses'                => Send_Status::library_filter_options( $scope ),
 			'researchTeams'               => $this->get_research_team_options(),
 			'campaignPostType'            => Post_Type::CAMPAIGN_POST_TYPE,
 			'transactionalPostType'       => Post_Type::TRANSACTIONAL_POST_TYPE,

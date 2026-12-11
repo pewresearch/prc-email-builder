@@ -128,19 +128,6 @@ export function getMailchimpTargetLabel(item: NewsletterListRow): string {
 
 const AUDIENCE_ORDERBY = new Set(['title', 'count', 'builtAt']);
 
-export function getBuilderFilterElements(
-	builders: readonly AudienceBuilder[],
-	otherLabel: string
-): Array<{ value: string; label: string }> {
-	return [
-		...builders.map((builder) => ({
-			value: builder.slug,
-			label: builder.label,
-		})),
-		{ value: OTHER_BUILDER, label: otherLabel },
-	];
-}
-
 /**
  * Map shell list args to `/audiences-system/library` query args.
  *

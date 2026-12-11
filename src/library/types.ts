@@ -42,7 +42,6 @@ export interface EmailDataviewConfig {
 		label: string;
 		campaignPattern: string;
 	}>;
-	sendStatuses?: Array<{ value: string; label: string }>;
 	researchTeams?: Array<{
 		termId: number;
 		slug: string;
@@ -98,7 +97,6 @@ export function decodeEmailConfig(
 		...config,
 		newsletterLists: decodeLabeledEntries(config.newsletterLists),
 		researchTeams: decodeLabeledEntries(config.researchTeams),
-		sendStatuses: decodeLabeledEntries(config.sendStatuses),
 	};
 }
 

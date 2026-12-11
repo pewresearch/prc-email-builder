@@ -16,12 +16,10 @@ import { mapAudienceQuery } from './audience-catalog';
 import {
 	AUDIENCE_DEFAULT_VISIBLE_FIELDS,
 	getAudienceActions,
-	getAudienceFields,
 } from './audience-list';
 import CampaignStatsModal from '../library/components/campaign-stats-modal';
 import CreateCampaignDropdown from '../library/components/create-campaign-dropdown';
 import GenerateLinksNewsletterModal from '../library/components/generate-links-newsletter-modal';
-import { getDefaultVisibleFields, getFieldsForScope } from '../library/fields';
 import {
 	getEmailConfig,
 	type EmailLibraryRow,
@@ -40,6 +38,16 @@ const { Fill: PageExtrasFill } = createSlotFill(
 	'prcWpAdminDataview.PageExtras'
 );
 const PAGE_EXTRA_EVENT = 'prcWpAdminDataview.pageExtra';
+
+const EMAIL_DEFAULT_VISIBLE_FIELDS = [
+	'newsletterLists',
+	'sendStatus',
+	'openRate',
+	'clickRate',
+	'stats',
+	'status',
+	'date',
+];
 
 function getScope(): EmailPageScope | null {
 	return (
@@ -192,22 +200,6 @@ function EmailFills({ scope }: { readonly scope: EmailPageScope }) {
 	);
 }
 
-addFilter('prcWpAdminDataview.fields', 'prc-email-builder/fields', (fields) => {
-	const scope = getScope();
-	if (!scope) {
-		return fields;
-	}
-	if (scope === 'audience') {
-		return [...fields, ...getAudienceFields()];
-	}
-	return [
-		...fields,
-		...getFieldsForScope(scope, {
-			onOpenStats: (item) => emitPageExtra('campaign-stats', item),
-		}),
-	];
-});
-
 addFilter(
 	'prcWpAdminDataview.actions',
 	'prc-email-builder/actions',
@@ -228,9 +220,14 @@ addFilter(
 		if (!scope) {
 			return fields;
 		}
-		return scope === 'audience'
-			? AUDIENCE_DEFAULT_VISIBLE_FIELDS
-			: getDefaultVisibleFields(scope);
+		if (scope === 'audience') {
+			return AUDIENCE_DEFAULT_VISIBLE_FIELDS;
+		}
+		return scope === 'txn'
+			? EMAIL_DEFAULT_VISIBLE_FIELDS.filter(
+					(field) => field !== 'newsletterLists'
+				)
+			: EMAIL_DEFAULT_VISIBLE_FIELDS;
 	}
 );
 
