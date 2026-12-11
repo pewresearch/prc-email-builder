@@ -320,6 +320,7 @@ The preview renders email HTML synchronously via `Email_Block_Converter` — the
 | `GET/POST` | `/prc-email-builder/v1/settings`                            | Read/write plugin settings                                     |
 | `POST`     | `/prc-email-builder/v1/send-system-email`                   | Render + send a dynamic-recipient newsletter (editors)         |
 | `POST`     | `/prc-api/v3/form/send-system-email`                        | prc-block/form action: send a system email to submitter        |
+| `GET`      | `/prc-email-builder/v1/system-email-confirm-link`           | Editor check: does a form's system email have the confirm bit? |
 | `GET`      | `/prc-email-builder/v1/preview`                             | Render email HTML + metadata for the preview modal             |
 | `POST`     | `/prc-email-builder/v1/test-send`                           | Send a test email via `wp_mail()`                              |
 | `GET`      | `/prc-email-builder/v1/library`                             | Paginated email listing for the Email Library DataViews UI     |
@@ -344,7 +345,18 @@ Forms using the **Send System Email** action (`POST /prc-api/v3/form/send-system
 
 Optionally include a `prc-block/form-input-checkbox` named `mailchimp_signup` (insert via the **Newsletter Signup** block variation). The checkbox `value` attribute holds the Mailchimp interest ID for the target segment.
 
-When the checkbox is checked, the handler subscribes the submitter's email to that interest **after** a successful system email send. Mailchimp failures are logged and non-fatal — the form still returns `status: success` for the send. The response may include `newsletter_signup: subscribed | failed | skipped` when the field is present.
+When the checkbox is checked, the handler subscribes the submitter's email to that interest **after** a successful system email send. Mailchimp failures are logged and non-fatal — the form still returns `status: success` for the send. The response may include `newsletter_signup: subscribed | pending | failed | skipped` when the field is present.
+
+**Newsletter confirmation.** While User Accounts confirms newsletter signups (flag `user-accounts/newsletter-confirmation`), a ticked box does not subscribe the reader. The handler calls the `prc_platform_newsletter_signup` hand-off with `origin` `system-email`, and the reader is subscribed on the click of a confirm link. `newsletter_signup` is then `pending` (or `subscribed` for a signed-in reader). The link reaches the reader one of two ways:
+
+- **The email has the _Confirm signup link_ bit** (`prc-email-builder/confirm-link`, an inline bit in a paragraph or heading, with an optional `label`). The hand-off runs before the send, and the link goes into the email through the `confirm_url` merge key. One email goes out. The bit prints nothing when there is no link.
+- **The email has no bit.** The email sends as before. Then the hand-off asks for `delivery: mail`, and User Accounts mails a separate short confirmation email. The reader gets two emails, and the signup is never lost or confirmed without a click.
+
+If the `link` hand-off returns no link (over a send limit, already subscribed, or a failure), the handler asks once and sends the email without a link. It does not call again as `mail`, which would spend another send slot for the same answer. A paragraph or heading that held only the bit is dropped from the email when there is no link, so put the bit in its own paragraph.
+
+The Send System Email action settings warn when the form has the signup box and its named email has no bit. See `docs/plugins/prc-user-accounts/confirmations.md` for the full flow. With the flag off nothing changes: the box subscribes the reader directly after the send.
+
+**Manage subscriptions bit.** `prc-email-builder/manage-subscriptions-link` (inline bit in a paragraph or heading, optional `label`) links to the Subscription Center in User Accounts. It asks for the link through the `prc_platform_subscription_link( $url, 'manage', array( 'channel' => ... ) )` filter. On the Mailchimp campaign channel it falls back to `*|UPDATE_PROFILE|*`. On the `system-email` channel it prints nothing without a link. The default template footer uses the same link. The flag `email-builder/manage-subscriptions-link` (default off) gates the bit. `*|UNSUB|*` stays in the footer, and a Mailchimp step stops with `missing_unsubscribe_link` when a campaign has no clickable one.
 
 Override or suppress interests server-side with the `prc_email_builder_system_email_mailchimp_optin` filter (`$interests`, `$field_values`, `$post_id`).
 
@@ -395,12 +407,35 @@ On non-production:
 | Mailchimp manual send (`/campaigns/send`, Send now or immediate) | Allowed for any audience or segment                                                         |
 | Mailchimp auto-send (publish, scheduled publish)                 | Blocked. Nothing is queued.                                                                 |
 | Mandrill bulk (`/send`, `wp prc email resend`)                   | Blocked                                                                                     |
-| System email (`/send-system-email`, form action) and automations | Blocked. The automation dispatcher skips its run, so due enrollments are not marked failed. |
+| System email (`/send-system-email`, form action)                 | Blocked. Allowed when the `email-builder/allow-system-email-non-production` flag is on.     |
+| Automations                                                      | Blocked. The automation dispatcher skips its run, so due enrollments are not marked failed. |
 | Preview test send (`/test-send`)                                 | Allowed                                                                                     |
 
 A blocked send returns `WP_Error` `email_send_blocked_non_production` (HTTP 403).
 
 The `sendSystemEmail` form action checks the environment before the throttle and the render. The visitor sees "This is the staging site, and sending email is turned off here. No email was sent. Emails are only sent from the production site." The message uses the VIP environment name (`VIP_GO_APP_ENVIRONMENT`) when it is set. The form log records the status `send_blocked_non_production`, not `send_failed`.
+
+### Allow system email on staging and test1
+
+The feature flag `email-builder/allow-system-email-non-production` lets a non-production environment send system email. It is off by default. With the flag off, nothing changes.
+
+| Item                | Behavior                                                                                                                                                                                                       |
+| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Production          | Ignores the flag. Production sends as before.                                                                                                                                                                  |
+| Non-production      | Staging, preprod, test slots, `development`, and `local` all follow the flag. A non-production environment without the flag stays blocked.                                                                     |
+| What the flag opens | The `sendSystemEmail` form action, `System_Email_Sender::send()` and `send_many()` (for example signup confirmations), and the editor `/send-system-email` route. Each sends through Mandrill `messages/send`. |
+| What stays blocked  | Mandrill bulk (`/send`, `wp prc email resend`), automations, and Mailchimp auto-send. These read audiences copied from production, so one flag must not open them.                                             |
+| Error and form log  | Unchanged when the flag is off: `email_send_blocked_non_production` (HTTP 403), and the form log status `send_blocked_non_production`.                                                                         |
+
+The flag needs the `prc-feature-flags` plugin on that environment. Without it, the flag stays off. Form submissions come from logged-out visitors, so start the experiment for everyone:
+
+```bash
+wp prc experiments create --title="System email on staging" --flags=email-builder/allow-system-email-non-production:on --everyone=true --start
+# Turn it off again
+wp prc experiments pause <id>
+```
+
+**Mandrill key.** Use a test-tagged Mandrill key on staging and test1 before you turn the flag on. A test key makes Mandrill accept the call without delivering. A live key sends real mail to the address in the form. Staging and test1 hold copies of production data, so do not point a live key at them. On `local`, keep `PRC_PLATFORM_MAILCHIMP_KEY` and `PRC_PLATFORM_MANDRILL_KEY` unset. A local send then fails with a missing-key error instead of reaching Mandrill, even when the flag is on.
 
 For Mailchimp, a person who clicks Send now can send to any audience or segment on every environment. The environment is the only guard. A real campaign sent from staging reaches real subscribers, so pick the audience with care.
 

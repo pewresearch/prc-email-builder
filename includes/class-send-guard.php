@@ -9,6 +9,10 @@
  * test sends (not guarded) and Mailchimp campaigns that a person sends by hand.
  * Mailchimp auto-send never runs outside production.
  *
+ * One flag relaxes the guard for system email only. See
+ * {@see self::SYSTEM_EMAIL_FLAG}. Bulk Mandrill, automations, and Mailchimp
+ * auto-send stay production-only whatever the flag says.
+ *
  * @package PRC\Platform\Email_Builder
  */
 
@@ -18,11 +22,19 @@ namespace PRC\Platform\Email_Builder;
 
 use WP_Error;
 
+use function PRC\Primitives\Feature_Flags\is_feature_enabled;
+use function PRC\Primitives\Feature_Flags\register_feature_flag;
+
 /**
  * Send Guard class.
  */
 class Send_Guard {
 	public const ERROR_CODE = 'email_send_blocked_non_production';
+
+	/**
+	 * Flag that lets non-production environments send system email.
+	 */
+	public const SYSTEM_EMAIL_FLAG = 'email-builder/allow-system-email-non-production';
 
 	/**
 	 * Environment type pinned by standalone tests; null reads WordPress.
@@ -113,6 +125,63 @@ class Send_Guard {
 	 */
 	public static function assert_can_send(): true|WP_Error {
 		return self::is_production() ? true : self::blocked_error();
+	}
+
+	/**
+	 * Register the system email flag. It defaults off.
+	 *
+	 * @hook init 5
+	 */
+	public static function register_feature_flags(): void {
+		if ( ! function_exists( '\PRC\Primitives\Feature_Flags\register_feature_flag' ) ) {
+			return;
+		}
+
+		register_feature_flag(
+			self::SYSTEM_EMAIL_FLAG,
+			array(
+				'label'       => __( 'Allow system email on non-production', 'prc-email-builder' ),
+				'description' => __( 'Lets staging, test slots, and local dev-envs send Send System Email forms and other single system emails through Mandrill. Production ignores this flag. Bulk Mandrill sends, automations, and Mailchimp auto-send stay blocked. A live Mandrill key sends real mail, so use a test-tagged key.', 'prc-email-builder' ),
+			)
+		);
+	}
+
+	/**
+	 * Whether the system email flag is on for this request.
+	 *
+	 * Always false on production, where the guard already allows sends. Fails
+	 * closed when the feature flag API is missing.
+	 *
+	 * @return bool
+	 */
+	public static function system_email_flag_is_on(): bool {
+		if ( self::is_production() ) {
+			return false;
+		}
+
+		if ( ! function_exists( '\PRC\Primitives\Feature_Flags\is_feature_enabled' ) ) {
+			return false;
+		}
+
+		return is_feature_enabled( self::SYSTEM_EMAIL_FLAG );
+	}
+
+	/**
+	 * Whether a system email may go to Mandrill on this environment.
+	 *
+	 * @return bool
+	 */
+	public static function can_send_system_email(): bool {
+		return self::is_production() || self::system_email_flag_is_on();
+	}
+
+	/**
+	 * Refuse a system email send unless production or the system email flag allows it.
+	 *
+	 * @return true|WP_Error
+	 */
+	public static function assert_can_send_system_email(): true|WP_Error {
+		return self::can_send_system_email() ? true : self::blocked_error();
 	}
 
 	/**

@@ -40,6 +40,11 @@ use WP_Error;
  *      `merge:*` fields are only trusted for capability-gated requests; public
  *      sends rely on the consumer filter to build context server-side)
  *   6. delegates to {@see System_Email_Sender::send()}
+ *   7. handles the newsletter signup box. With User Accounts confirmation on,
+ *      the signup waits for a click: the confirm link goes into the email when
+ *      the template has the {@see Confirm_Link_Bit}, else a separate
+ *      confirmation email follows the send. With the flag off the submitter is
+ *      subscribed directly after the send
  *
  * Resolution by `system_email_key` uses the published newsletter's
  * post slug (see {@see Post_Type::get_by_system_email_key()}),
@@ -309,7 +314,7 @@ class Form_Send_System_Email {
 			);
 		}
 
-		if ( ! Send_Guard::is_production() ) {
+		if ( ! Send_Guard::can_send_system_email() ) {
 			$this->log_response( $form_data, $form_fields, self::STATUS_BLOCKED_NON_PRODUCTION );
 			return Send_Guard::form_blocked_error();
 		}
@@ -325,6 +330,23 @@ class Form_Send_System_Email {
 			}
 		}
 
+		$signup = $this->plan_signup( $form_fields, $post_id );
+
+		// A link signup runs first: its confirm link goes into the email body.
+		unset( $context[ Confirm_Link_Bit::CONTEXT_KEY ] );
+		$reply = null;
+		if ( 'link' === $signup['delivery'] ) {
+			$reply = $this->request_confirmation( $email, $signup['target'], 'link', $form_data, $request );
+			if ( is_array( $reply ) && is_string( $reply[ Confirm_Link_Bit::CONTEXT_KEY ] ?? null ) && '' !== $reply[ Confirm_Link_Bit::CONTEXT_KEY ] ) {
+				$context[ Confirm_Link_Bit::CONTEXT_KEY ] = $reply[ Confirm_Link_Bit::CONTEXT_KEY ];
+			}
+			// No link back means no pending signup to confirm: the reader is over a
+			// send limit, is already subscribed, or the hand-off failed. A second
+			// call as `mail` would spend another send slot and reach the same
+			// answer, so the email goes out without a link and nothing follows. The
+			// bit prints nothing, and a block that held only the bit is dropped.
+		}
+
 		$result = System_Email_Sender::send( $post_id, $email, $context );
 		if ( is_wp_error( $result ) ) {
 			// A failed send should never lose the submission.
@@ -332,7 +354,16 @@ class Form_Send_System_Email {
 			return $result;
 		}
 
-		$newsletter_signup = $this->maybe_subscribe_to_mailchimp( $email, $form_fields, $post_id, $form_data, $request );
+		if ( 'mail' === $signup['delivery'] ) {
+			// No confirm-link bit: the reader gets a short separate confirmation email.
+			$reply = $this->request_confirmation( $email, $signup['target'], 'mail', $form_data, $request );
+		}
+		$newsletter_signup = $signup['outcome'];
+		if ( null !== $signup['delivery'] ) {
+			$newsletter_signup = $this->confirmation_outcome( $reply );
+		} elseif ( $signup['legacy'] ) {
+			$newsletter_signup = $this->maybe_subscribe_to_mailchimp( $email, $form_fields, $post_id, $form_data, $request );
+		}
 
 		$this->log_response( $form_data, $form_fields, 'sent', $newsletter_signup );
 
@@ -583,8 +614,104 @@ class Form_Send_System_Email {
 	}
 
 	/**
+	 * Decide how this submission's newsletter signup runs.
+	 *
+	 * With User Accounts confirmation on, the signup waits for a click. The
+	 * confirm link is `link` delivery when the email has the confirm-link bit,
+	 * and `mail` delivery, a separate short email, when it does not. With the
+	 * flag off the signup is the legacy direct subscribe, after the send.
+	 *
+	 * @param array $form_fields Submitted form fields.
+	 * @param int   $post_id     Resolved newsletter post ID.
+	 * @return array{legacy: bool, outcome: string|null, delivery: 'link'|'mail'|null, target: array{audience_id: string, interests: array<int, string>, from_segment: bool}|null}
+	 */
+	private function plan_signup( array $form_fields, int $post_id ): array {
+		$plan = array(
+			'legacy'   => false,
+			'outcome'  => null,
+			'delivery' => null,
+			'target'   => null,
+		);
+		if ( ! Confirm_Link_Bit::confirmation_active() ) {
+			$plan['legacy'] = true;
+			return $plan;
+		}
+
+		$target = $this->resolve_signup_target( $form_fields, $post_id );
+		if ( ! is_array( $target ) ) {
+			$plan['outcome'] = $target;
+			return $plan;
+		}
+
+		$plan['target']   = $target;
+		$plan['delivery'] = Confirm_Link_Bit::post_has_bit( $post_id ) ? 'link' : 'mail';
+		return $plan;
+	}
+
+	/**
+	 * Ask the hand-off for a confirmed signup.
+	 *
+	 * The answer is final. An error is never followed by a direct subscribe,
+	 * because that would subscribe a reader with no confirmation.
+	 *
+	 * @param string                    $email     Validated recipient address.
+	 * @param array<string, mixed>|null $target    Resolved target: `audience_id`, `interests`, `from_segment`.
+	 * @param 'link'|'mail'             $delivery  Where the confirm link goes.
+	 * @param array<string, mixed>      $form_data Parsed form envelope.
+	 * @param WP_REST_Request           $request   Current REST request.
+	 * @return array<string, mixed>|WP_Error|null
+	 */
+	private function request_confirmation( #[\SensitiveParameter] string $email, ?array $target, string $delivery, array $form_data, WP_REST_Request $request ) {
+		if ( null === $target ) {
+			return null;
+		}
+		$origin_url = $this->resolve_origin_url( $form_data, $request );
+		$form_id    = isset( $form_data['formId'] ) ? sanitize_text_field( (string) $form_data['formId'] ) : '';
+
+		$answer = apply_filters(
+			Confirm_Link_Bit::SIGNUP_FILTER,
+			null,
+			array(
+				'email'       => $email,
+				'names'       => array(
+					'first' => '',
+					'last'  => '',
+				),
+				'audience_id' => $target['audience_id'],
+				'segment_ids' => array(),
+				'interests'   => $target['interests'],
+				'form_id'     => $form_id,
+				'origin_url'  => $origin_url,
+				'origin'      => 'system-email',
+				'delivery'    => $delivery,
+			),
+			$request
+		);
+		if ( null === $answer ) {
+			error_log( // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log -- persist a missing hand-off answer for ops.
+				'Form_Send_System_Email: no handler answered the newsletter signup hand-off.'
+			);
+		}
+		return $answer;
+	}
+
+	/**
+	 * The `newsletter_signup` outcome for a hand-off answer.
+	 *
+	 * @param array<string, mixed>|WP_Error|null $reply Hand-off answer.
+	 * @return 'pending'|'subscribed'|'failed'
+	 */
+	private function confirmation_outcome( $reply ): string {
+		if ( ! is_array( $reply ) ) {
+			return 'failed';
+		}
+		return 'subscribed' === ( $reply['status'] ?? '' ) ? 'subscribed' : 'pending';
+	}
+
+	/**
 	 * Subscribe the submitter to Mailchimp when a checked mailchimp_signup field is present.
 	 *
+	 * The legacy path, used while newsletter confirmation is off.
 	 * Non-fatal: failures are logged and never change the send response status.
 	 *
 	 * @param string               $email        Validated recipient address.
@@ -601,6 +728,62 @@ class Form_Send_System_Email {
 		array $form_data,
 		WP_REST_Request $request
 	): ?string {
+		$target = $this->resolve_signup_target( $form_fields, $post_id );
+		if ( ! is_array( $target ) ) {
+			return $target;
+		}
+
+		if ( ! class_exists( '\PRC\Platform\Mailchimp_API' ) ) {
+			error_log( // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log -- persist missing Mailchimp API for ops.
+				'Form_Send_System_Email: Mailchimp_API is not available for newsletter signup.'
+			);
+			return 'failed';
+		}
+
+		$list_id             = '' === $target['audience_id'] ? \PRC\Platform\Mailchimp\DEFAULT_LIST_ID : $target['audience_id'];
+		$validated_interests = $target['interests'];
+
+		$origin_url = $this->resolve_origin_url( $form_data, $request );
+		$form_id    = isset( $form_data['formId'] ) ? sanitize_text_field( (string) $form_data['formId'] ) : '';
+
+		$api    = new \PRC\Platform\Mailchimp_API(
+			$email,
+			array(
+				'api_key' => null,
+				'list_id' => $list_id,
+			)
+		);
+		$result = $api->subscribe_to_list(
+			null,
+			$validated_interests,
+			'' !== $origin_url ? $origin_url : false,
+			'' !== $form_id ? $form_id : false
+		);
+
+		if ( is_wp_error( $result ) ) {
+			error_log( // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log -- persist Mailchimp signup failures for ops.
+				sprintf(
+					'Form_Send_System_Email: Mailchimp signup failed for %s: %s',
+					$email,
+					$result->get_error_message()
+				)
+			);
+			return 'failed';
+		}
+
+		return 'subscribed';
+	}
+
+	/**
+	 * Resolve the audience and interests of a checked mailchimp_signup field.
+	 *
+	 * Both the direct subscribe and the confirmed signup use it.
+	 *
+	 * @param array $form_fields Submitted form fields.
+	 * @param int   $post_id     Resolved newsletter post ID.
+	 * @return array{audience_id: string, interests: array<int, string>, from_segment: bool}|'failed'|'skipped'|null Null when no mailchimp_signup field is present.
+	 */
+	private function resolve_signup_target( array $form_fields, int $post_id ) {
 		if ( ! $this->has_mailchimp_signup_field( $form_fields ) ) {
 			return null;
 		}
@@ -614,7 +797,6 @@ class Form_Send_System_Email {
 		}
 
 		$values    = $this->field_values( $form_fields );
-		$list_id   = $optin['audience_id'];
 		$interests = $optin['interests'];
 
 		/**
@@ -661,46 +843,11 @@ class Form_Send_System_Email {
 			$validated_interests[] = $sanitized;
 		}
 
-		if ( ! class_exists( '\PRC\Platform\Mailchimp_API' ) ) {
-			error_log( // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log -- persist missing Mailchimp API for ops.
-				'Form_Send_System_Email: Mailchimp_API is not available for newsletter signup.'
-			);
-			return 'failed';
-		}
-
-		if ( '' === $list_id ) {
-			$list_id = \PRC\Platform\Mailchimp\DEFAULT_LIST_ID;
-		}
-
-		$origin_url = $this->resolve_origin_url( $form_data, $request );
-		$form_id    = isset( $form_data['formId'] ) ? sanitize_text_field( (string) $form_data['formId'] ) : '';
-
-		$api    = new \PRC\Platform\Mailchimp_API(
-			$email,
-			array(
-				'api_key' => null,
-				'list_id' => $list_id,
-			)
+		return array(
+			'audience_id'  => $optin['audience_id'],
+			'interests'    => $validated_interests,
+			'from_segment' => $optin['from_segment'],
 		);
-		$result = $api->subscribe_to_list(
-			null,
-			$validated_interests,
-			'' !== $origin_url ? $origin_url : false,
-			'' !== $form_id ? $form_id : false
-		);
-
-		if ( is_wp_error( $result ) ) {
-			error_log( // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log -- persist Mailchimp signup failures for ops.
-				sprintf(
-					'Form_Send_System_Email: Mailchimp signup failed for %s: %s',
-					$email,
-					$result->get_error_message()
-				)
-			);
-			return 'failed';
-		}
-
-		return 'subscribed';
 	}
 
 	/**

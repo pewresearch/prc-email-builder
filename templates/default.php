@@ -15,6 +15,8 @@
 
 use PRC\Platform\Email_Builder\Dark_Mode_Registry;
 use PRC\Platform\Email_Builder\Email_Preset_Resolver;
+use PRC\Platform\Email_Builder\Manage_Subscriptions_Link_Bit;
+use PRC\Platform\Email_Builder\Render_Channel;
 
 $current_year = gmdate( 'Y' );
 $logo_url     = content_url( 'images/logos/primary.svg' );
@@ -24,6 +26,8 @@ $card_pair  = Email_Preset_Resolver::color_pair( 'ui-white' );
 $card_light = '' !== $card_pair['light'] ? $card_pair['light'] : '#ffffff';
 $card_class = Dark_Mode_Registry::register_color_pair( 'background-color', $card_light, $card_pair['dark'] );
 $card_attr  = '' !== $card_class ? ' class="' . esc_attr( $card_class ) . '"' : '';
+
+$manage_link = Manage_Subscriptions_Link_Bit::footer_link( Render_Channel::current() );
 ?>
 
 <!-- Outer wrapper -->
@@ -92,8 +96,10 @@ $card_attr  = '' !== $card_class ? ' class="' . esc_attr( $card_class ) . '"' : 
 			<td align="center" style="padding:20px 32px 8px;font-size:12px;color:#999999;line-height:1.6;font-family:'franklin-gothic-urw',Verdana,Geneva,sans-serif;">
 				<a href="<?php echo esc_url( $view_online_url ?? '' ); ?>" class="footer-link" style="color:#999999;text-decoration:underline;">View in browser</a>
 				&nbsp;&middot;&nbsp;
-				<a href="*|UPDATE_PROFILE|*" class="footer-link" style="color:#999999;text-decoration:underline;">Manage preferences</a>
+				<?php if ( null !== $manage_link ) : ?>
+				<a href="<?php echo Manage_Subscriptions_Link_Bit::escape_href( $manage_link['href'] ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped by escape_href(). ?>" class="footer-link" style="color:#999999;text-decoration:underline;"><?php echo esc_html( $manage_link['label'] ); ?></a>
 				&nbsp;&middot;&nbsp;
+				<?php endif; ?>
 				<a href="*|UNSUB|*" class="footer-link" style="color:#999999;text-decoration:underline;">Unsubscribe</a>
 			</td>
 		</tr>

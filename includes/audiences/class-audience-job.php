@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace PRC\Platform\Email_Builder;
 
+use PRC\Platform\Firebase\Database_Registry;
 use WP_Error;
 
 /**
@@ -548,6 +549,15 @@ final class Audience_Job {
 			return new WP_Error( 'enqueue_failed', 'The audience builder enqueue payload is invalid.' );
 		}
 
+		$expected = self::expected_database_fields( $job );
+		if ( is_wp_error( $expected ) ) {
+			return $expected;
+		}
+		$body['expectedDatabases'] = $expected['hosts'];
+		if ( isset( $expected['siteId'] ) ) {
+			$body['expectedSiteId'] = $expected['siteId'];
+		}
+
 		$response = wp_remote_post(
 			$endpoint,
 			array(
@@ -569,11 +579,92 @@ final class Audience_Job {
 			return true;
 		}
 
+		if ( 409 === $status_code ) {
+			$payload = json_decode( (string) wp_remote_retrieve_body( $response ), true );
+			$message = is_array( $payload ) && is_string( $payload['error'] ?? null ) && '' !== $payload['error']
+				? $payload['error']
+				: 'Firebase refused the audience job because the database hosts do not match.';
+			return new WP_Error( 'enqueue_failed', $message );
+		}
+
 		if ( $status_code >= 400 && $status_code < 500 ) {
 			return new WP_Error( 'enqueue_failed', 'Firebase did not accept the audience job.' );
 		}
 
 		return new WP_Error( 'enqueue_retry', 'Firebase did not acknowledge the audience job.' );
+	}
+
+	/**
+	 * Hosts this job will read, taken from the database target handle.
+	 *
+	 * Legacy and named targets both send the host of the URL their handle uses.
+	 * A legacy default handle is `https://<project_id>.firebaseio.com`, which
+	 * can differ from the functions' DEFAULT_DATABASE instance.
+	 *
+	 * @param array<string, mixed> $job Internal job record.
+	 * @return array{hosts: array<string, string>, siteId?: string}|WP_Error
+	 */
+	private static function expected_database_fields( array $job ): array|WP_Error {
+		$hosts = array();
+		$email = self::database_host( Database_Registry::EMAIL_BUILDER );
+		if ( is_wp_error( $email ) ) {
+			return $email;
+		}
+		$hosts['emailBuilder'] = $email;
+
+		$builder = is_string( $job['builder'] ?? null ) ? $job['builder'] : '';
+		if ( 'dataset-downloaders' === $builder ) {
+			$users = self::database_host( Database_Registry::USER_ACCOUNTS );
+			if ( is_wp_error( $users ) ) {
+				return $users;
+			}
+			$hosts['userAccounts'] = $users;
+		}
+
+		if ( 'quiz-group-owners' === $builder ) {
+			$quiz = self::database_host( Database_Registry::QUIZ_BUILDER );
+			if ( is_wp_error( $quiz ) ) {
+				return $quiz;
+			}
+			$hosts['quizBuilder'] = $quiz;
+			$users                = self::database_host( Database_Registry::USER_ACCOUNTS );
+			if ( is_wp_error( $users ) ) {
+				return $users;
+			}
+			$hosts['userAccounts'] = $users;
+
+			return array(
+				'hosts'  => $hosts,
+				'siteId' => (string) get_current_blog_id(),
+			);
+		}
+
+		return array( 'hosts' => $hosts );
+	}
+
+	/**
+	 * Host of the database a registry name reads now, legacy or named.
+	 *
+	 * @param string $name Database registry name.
+	 * @return string|WP_Error
+	 */
+	private static function database_host( string $name ): string|WP_Error {
+		$firebase = new \PRC\Platform\Firebase();
+		$target   = $firebase->get_database_target( $name );
+		if ( null === $target || is_wp_error( $target ) ) {
+			return new WP_Error( 'enqueue_failed', 'Firebase Realtime Database is unavailable.' );
+		}
+
+		try {
+			$host = $target->db->getReference( '/' )->getUri()->getHost();
+		} catch ( \Throwable ) {
+			return new WP_Error( 'enqueue_failed', 'Firebase Realtime Database is unavailable.' );
+		}
+		if ( ! is_string( $host ) || '' === $host ) {
+			return new WP_Error( 'enqueue_failed', 'Firebase Realtime Database is unavailable.' );
+		}
+
+		return strtolower( $host );
 	}
 
 	/**
@@ -611,11 +702,12 @@ final class Audience_Job {
 	private static function read_ledger( string $job_id ): array|null|WP_Error {
 		try {
 			$firebase = new \PRC\Platform\Firebase();
-			if ( null === $firebase->db ) {
+			$target   = $firebase->get_database_target( Database_Registry::EMAIL_BUILDER );
+			if ( null === $target || is_wp_error( $target ) ) {
 				return new WP_Error( 'scan_failed', 'Firebase Realtime Database is unavailable.' );
 			}
-			$ledger = $firebase->db
-				->getReference( 'audienceBuildJobs/' . $job_id )
+			$ledger = $target->db
+				->getReference( $target->path( 'audienceBuildJobs/' . $job_id ) )
 				->getValue();
 		} catch ( \Throwable $error ) {
 			return new WP_Error( 'scan_failed', $error->getMessage() );

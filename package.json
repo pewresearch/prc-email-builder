@@ -13,6 +13,7 @@
 		"@wordpress/scripts": "^31.4.0"
 	},
 	"dependencies": {
+		"@prc/block-bits": "*",
 		"@prc/components": "*",
 		"@wordpress/block-library": "^9.44.0",
 		"@wordpress/dataviews": "22.1.0",

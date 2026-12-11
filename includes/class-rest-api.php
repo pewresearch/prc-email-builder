@@ -1002,7 +1002,7 @@ class REST_API {
 	}
 
 	/**
-	 * Whether the Mandrill webhook key matches this plugin or, if loaded, CRM.
+	 * Whether the Mandrill webhook key matches this plugin or, if loaded, User Accounts.
 	 *
 	 * @param WP_REST_Request $request Request.
 	 */
@@ -1011,8 +1011,8 @@ class REST_API {
 		if ( Mandrill_Event_Ledger::webhook_key_is_valid( $provided ) ) {
 			return true;
 		}
-		if ( class_exists( '\\PRC\\Platform\\CRM\\Email_Activity' ) ) {
-			return \PRC\Platform\CRM\Email_Activity::webhook_key_is_valid( $provided );
+		if ( class_exists( '\\PRC\\Platform\\User_Accounts\\CRM\\Email_Activity' ) ) {
+			return \PRC\Platform\User_Accounts\CRM\Email_Activity::webhook_key_is_valid( $provided );
 		}
 		return false;
 	}
@@ -1035,10 +1035,8 @@ class REST_API {
 		$events = Mandrill_Event_Ledger::parse_mandrill_events( $raw );
 		$stored = Mandrill_Event_Ledger::ingest_events( $events );
 
-		if ( class_exists( '\\PRC\\Platform\\CRM\\Email_Activity' ) ) {
-			foreach ( $events as $event ) {
-				\PRC\Platform\CRM\Email_Activity::ingest_event( $event );
-			}
+		if ( class_exists( '\\PRC\\Platform\\User_Accounts\\CRM\\Email_Activity' ) ) {
+			\PRC\Platform\User_Accounts\CRM\Email_Activity::enqueue( $events, get_current_blog_id() );
 		}
 
 		return array(

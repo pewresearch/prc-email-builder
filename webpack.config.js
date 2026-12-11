@@ -15,5 +15,9 @@ module.exports = {
 			'src/form-action/index.ts'
 		),
 		'term-admin/index': path.resolve(__dirname, 'src/term-admin/index.ts'),
+		'subscription-bits/index': path.resolve(
+			__dirname,
+			'src/subscription-bits/index.ts'
+		),
 	},
 };

@@ -22,7 +22,7 @@ import OriginUrlConfigComponent from './origin-url-config';
 const SYSTEM_EMAIL_FORM = {
 	label: 'Send System Email',
 	description:
-		'Email the submitter a dynamic-recipient newsletter template. Add a hidden "system_email_key" or "newsletter_post_id" field to pick the newsletter. Optionally add a Newsletter Signup checkbox (mailchimp_signup) to subscribe the submitter to a Mailchimp segment.',
+		'Email the submitter a dynamic-recipient newsletter template. Add a hidden "system_email_key" or "newsletter_post_id" field to pick the newsletter. Optionally add a Newsletter Signup checkbox (mailchimp_signup) to subscribe the submitter to a Mailchimp segment. While newsletter confirmation is on, add the Confirm signup link bit to the email so the confirm link goes in it.',
 	namespace: 'prc-block/form',
 	action: 'sendSystemEmail',
 	method: 'rest',

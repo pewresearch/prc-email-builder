@@ -510,7 +510,7 @@ class Mailchimp {
 			);
 		}
 
-		$html = Cached_Email_Html::resolve( $post_id );
+		$html = Cached_Email_Html::resolve_for_campaign( $post_id );
 		if ( is_wp_error( $html ) ) {
 			return $html;
 		}
@@ -781,7 +781,7 @@ class Mailchimp {
 			);
 		}
 
-		$html = Cached_Email_Html::resolve( $post_id );
+		$html = Cached_Email_Html::resolve_for_campaign( $post_id );
 		if ( is_wp_error( $html ) ) {
 			return $html;
 		}
@@ -973,7 +973,7 @@ class Mailchimp {
 	 * @return string|WP_Error
 	 */
 	private static function resolve_send_html( int $post_id ): string|WP_Error {
-		$html = Cached_Email_Html::resolve( $post_id );
+		$html = Cached_Email_Html::resolve_for_campaign( $post_id );
 		if ( is_wp_error( $html ) || '' !== $html ) {
 			return $html;
 		}

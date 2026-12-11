@@ -135,6 +135,10 @@ class Plugin {
 		require_once $includes . 'system-email/class-system-email-recipients-table.php';
 		require_once $includes . 'system-email/class-system-email-send-log.php';
 		require_once $includes . 'system-email/class-form-send-system-email.php';
+		require_once $includes . 'email/bits/class-render-channel.php';
+		require_once $includes . 'email/bits/class-email-span-bit.php';
+		require_once $includes . 'email/bits/class-manage-subscriptions-link-bit.php';
+		require_once $includes . 'system-email/class-confirm-link-bit.php';
 		require_once $includes . 'system-email/class-auth-domain-matcher.php';
 		require_once $includes . 'system-email/class-auth-domain-audience-service.php';
 
@@ -145,6 +149,7 @@ class Plugin {
 		require_once $includes . 'automations/class-automation-scheduler.php';
 
 		// Email HTML pipeline.
+		require_once $includes . 'email/class-unsubscribe-check.php';
 		require_once $includes . 'email/class-cached-email-html.php';
 		require_once $includes . 'email/class-email-merge-tags.php';
 		require_once $includes . 'email/class-email-template.php';
@@ -199,6 +204,7 @@ class Plugin {
 		// Fire the registration action at init priority 5, mirroring Content for Agents.
 		$this->loader->add_action( 'init', $this, 'fire_register_email_callbacks', 5 );
 		$this->loader->add_action( 'init', $this, 'fire_register_audience_builders', 5 );
+		$this->loader->add_action( 'init', Send_Guard::class, 'register_feature_flags', 5 );
 
 		new Post_Type( $this->loader );
 		new Email_Subject( $this->loader );
@@ -213,6 +219,8 @@ class Plugin {
 		new Assets( $this->loader );
 		new Patterns( $this->loader );
 		new Form_Send_System_Email( $this->loader );
+		new Confirm_Link_Bit( $this->loader );
+		new Manage_Subscriptions_Link_Bit( $this->loader );
 		new Automation_Config( $this->loader );
 		new System_Email_Send_Log( $this->loader );
 		new Settings( $this->loader );

@@ -19,6 +19,7 @@ class Assets {
 	const FORM_ACTION_HANDLE           = 'prc-email-builder-form-action';
 	const LATEST_CAMPAIGN_QUERY_HANDLE = 'prc-email-builder-latest-campaign-query';
 	const CAMPAIGN_QUERY_HANDLE        = 'prc-email-builder-campaign-query';
+	const SUBSCRIPTION_BITS_HANDLE     = 'prc-email-builder-subscription-bits';
 
 	/**
 	 * Register editor enqueue hooks.
@@ -30,6 +31,33 @@ class Assets {
 		$loader->add_action( 'enqueue_block_editor_assets', $this, 'enqueue_form_action' );
 		$loader->add_action( 'enqueue_block_editor_assets', $this, 'enqueue_latest_campaign_query' );
 		$loader->add_action( 'enqueue_block_editor_assets', $this, 'enqueue_campaign_query' );
+		$loader->add_action( 'enqueue_block_editor_assets', $this, 'enqueue_subscription_bits' );
+	}
+
+	/**
+	 * Adds the editor controls for the Manage subscriptions bit.
+	 *
+	 * The bit shows in the editor only while its flag is on, so the script
+	 * loads only then. It needs Block Bits, whose editor script it depends on.
+	 */
+	public function enqueue_subscription_bits(): void {
+		if ( ! Manage_Subscriptions_Link_Bit::is_enabled() ) {
+			return;
+		}
+
+		$asset_file = PRC_EMAIL_BUILDER_DIR . '/build/subscription-bits/index.asset.php';
+		if ( ! file_exists( $asset_file ) ) {
+			return;
+		}
+		$asset = require $asset_file;
+
+		wp_enqueue_script(
+			self::SUBSCRIPTION_BITS_HANDLE,
+			plugins_url( 'build/subscription-bits/index.js', PRC_EMAIL_BUILDER_FILE ),
+			$asset['dependencies'],
+			$asset['version'],
+			true
+		);
 	}
 
 	/**

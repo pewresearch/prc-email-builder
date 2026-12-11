@@ -25,8 +25,10 @@ use PRC\Platform\Block_Bits\Bit_Render_Context;
  * Rendering pipeline (per send):
  *   1. set the render context (merge data)
  *   2. run the post content through Email_Block_Converter (the shared email-safe
- *      renderer) within the render-context window so the block-bits Walker still
- *      resolves callback bits against the context
+ *      renderer) within the render-context window. The converter prints paragraph
+ *      and heading HTML without `render_block`, so the Block Bits walker does
+ *      not run there; the confirm-link bit resolves through its own converter
+ *      filter against the same context
  *   3. wrap the rendered content in the newsletter email shell/body template
  *   4. substitute {{key}} tokens in the subject line
  *   5. Mandrill messages/send (direct API — bypasses wpMandrill template wrap)
@@ -74,7 +76,7 @@ class System_Email_Sender {
 			return new WP_Error( 'invalid_email', 'A valid recipient email address is required.', array( 'status' => 400 ) );
 		}
 
-		$allowed = Send_Guard::assert_can_send();
+		$allowed = Send_Guard::assert_can_send_system_email();
 		if ( is_wp_error( $allowed ) ) {
 			return $allowed;
 		}
@@ -167,7 +169,7 @@ class System_Email_Sender {
 			return new WP_Error( 'invalid_email', 'At least one valid recipient email address is required.', array( 'status' => 400 ) );
 		}
 
-		$allowed = Send_Guard::assert_can_send();
+		$allowed = Send_Guard::assert_can_send_system_email();
 		if ( is_wp_error( $allowed ) ) {
 			return $allowed;
 		}
@@ -268,7 +270,8 @@ class System_Email_Sender {
 		$has_bits = class_exists( Bit_Render_Context::class );
 
 		if ( $has_bits ) {
-			Bit_Render_Context::set( $context );
+			// The channel is set last, so a form field cannot choose it.
+			Bit_Render_Context::set( array_merge( $context, array( Render_Channel::CONTEXT_KEY => Render_Channel::SYSTEM_EMAIL ) ) );
 		}
 
 		try {
@@ -276,21 +279,24 @@ class System_Email_Sender {
 			// Mandrill bulk / campaign sends use via Cached_Email_Html — so dynamic
 			// system emails produce identical email-friendly HTML (chart PNG tables,
 			// container flattening, etc.) instead of raw web-oriented do_blocks()
-			// output. Block bits still resolve against the per-recipient merge
-			// context because the converter renders within the Bit_Render_Context
-			// window set above.
+			// output. Bits that render through `render_block` resolve against the
+			// per-recipient merge context set above. Paragraph and heading bits do
+			// not: the converter skips `render_block` for them, so Confirm_Link_Bit
+			// resolves its own span from a converter filter.
 			$content = ( new Email_Block_Converter() )->convert( $post );
+			// The template wraps inside the open context, so its footer sees the channel.
+			$html = '' !== trim( $content ) ? Email_Template::wrap( $content, $post->ID ) : '';
 		} finally {
 			if ( $has_bits ) {
 				Bit_Render_Context::clear();
 			}
 		}
 
-		if ( '' === trim( $content ) ) {
+		if ( '' === $html ) {
 			return new WP_Error( 'empty_content', 'Newsletter rendered to empty content.', array( 'status' => 422 ) );
 		}
 
-		return Email_Template::wrap( $content, $post->ID );
+		return $html;
 	}
 
 	/**
@@ -334,7 +340,7 @@ class System_Email_Sender {
 	 *         and nothing was dispatched.
 	 */
 	private static function dispatch( array $to_emails, string $subject, string $html, int $post_id = 0 ): array|WP_Error {
-		$allowed = Send_Guard::assert_can_send();
+		$allowed = Send_Guard::assert_can_send_system_email();
 		if ( is_wp_error( $allowed ) ) {
 			return $allowed;
 		}
