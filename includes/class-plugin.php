@@ -174,6 +174,8 @@ class Plugin {
 		require_once $includes . 'reports/class-report-store.php';
 		require_once $includes . 'reports/class-email-reports.php';
 		require_once $includes . 'reports/class-report-sync.php';
+		require_once $includes . 'reports/class-stats-query.php';
+		require_once $includes . 'reports/class-stats-abilities.php';
 
 		if ( defined( 'WP_CLI' ) && WP_CLI ) {
 			require_once $includes . 'cli/class-cli-audience.php';
@@ -232,6 +234,7 @@ class Plugin {
 		new Latest_Campaign_Query( $this->loader );
 		new Campaign_Query( $this->loader );
 		new Email_Block_Integration( $this->loader );
+		new \PRC\Platform\Email_Builder\Reports\Stats_Abilities( $this->loader );
 
 		Campaign_Content_Date::init();
 		Campaign_Status_Sync::init();

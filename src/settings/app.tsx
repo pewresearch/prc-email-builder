@@ -1,7 +1,10 @@
 /* eslint-disable @wordpress/i18n-text-domain -- shared TEXT_DOMAIN constant */
 import { __ } from '@wordpress/i18n';
 import { useSelect } from '@wordpress/data';
-import { __experimentalText as Text } from '@wordpress/components';
+import {
+	__experimentalText as Text,
+	__experimentalVStack as VStack,
+} from '@wordpress/components';
 import {
 	ConnectionBadge,
 	SettingsPage,
@@ -75,27 +78,53 @@ function MandrillBadge() {
 	);
 }
 
-function MandrillIntro() {
+function MandrillWebhook() {
 	const settings = useSelect((sel) => sel(settingsStore).getSettings(), []);
 
-	if (settings.mandrill_configured) {
-		return (
-			<Text size={12} color="#757575">
-				{__(
-					'API key is set via the PRC_PLATFORM_MANDRILL_KEY constant. These defaults apply to all Mandrill sends from Email Builder (bulk and system emails). A path-specific tag (bulk or system-email) is added automatically.',
-					TEXT_DOMAIN
-				)}
-			</Text>
-		);
+	if (!settings.mandrill_webhook_url) {
+		return null;
 	}
 
 	return (
+		<VStack spacing={1} className="prc-email-builder-mandrill-webhook">
+			<Text weight={600}>{__('Mandrill webhook URL', TEXT_DOMAIN)}</Text>
+			<code className="prc-email-builder-mandrill-webhook__url">
+				{settings.mandrill_webhook_url}
+			</code>
+			<Text size={12} color="#757575">
+				{__(
+					'Add this URL in Mandrill under Settings → Webhooks with the events send, open, click, hard_bounce, soft_bounce, reject, spam and unsub. Without it, opens and clicks stay empty. The URL holds a secret key: do not share it. Mandrill sends events for the whole account to the URL you register, so register the URL for one environment only.',
+					TEXT_DOMAIN
+				)}
+			</Text>
+		</VStack>
+	);
+}
+
+function MandrillIntro() {
+	const settings = useSelect((sel) => sel(settingsStore).getSettings(), []);
+
+	const status = settings.mandrill_configured ? (
+		<Text size={12} color="#757575">
+			{__(
+				'API key is set via the PRC_PLATFORM_MANDRILL_KEY constant. These defaults apply to all Mandrill sends from Email Builder (bulk and system emails). A path-specific tag (bulk or system-email) is added automatically.',
+				TEXT_DOMAIN
+			)}
+		</Text>
+	) : (
 		<Text size={12} color="#d63638">
 			{__(
 				'Mandrill API key is not set. Define the PRC_PLATFORM_MANDRILL_KEY constant to enable bulk and system-email sends.',
 				TEXT_DOMAIN
 			)}
 		</Text>
+	);
+
+	return (
+		<VStack spacing={3}>
+			{status}
+			<MandrillWebhook />
+		</VStack>
 	);
 }
 

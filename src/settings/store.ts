@@ -25,6 +25,7 @@ export const store = createSettingsStore<
 			connected: false,
 			api_key_via_constant: false,
 			mandrill_configured: false,
+			mandrill_webhook_url: '',
 			automation_default_send_window: {
 				timezone: 'America/New_York',
 				hour: 9,

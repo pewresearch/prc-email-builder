@@ -186,6 +186,7 @@ class Settings {
 				'connected'                      => $mailchimp->is_connected(),
 				'api_key_via_constant'           => $api_key_via_constant,
 				'mandrill_configured'            => $mandrill_configured,
+				'mandrill_webhook_url'           => Mandrill_Event_Ledger::webhook_url(),
 				'automation_default_send_window' => Automation_Window::get_site_default(),
 			) 
 		);

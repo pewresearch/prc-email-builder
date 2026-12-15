@@ -56,7 +56,7 @@ final class Audience_Analytics {
 			LEFT JOIN {$wpdb->postmeta} open_rate ON open_rate.post_id = p.ID AND open_rate.meta_key = %s
 			LEFT JOIN {$wpdb->postmeta} click_rate ON click_rate.post_id = p.ID AND click_rate.meta_key = %s
 			LEFT JOIN {$wpdb->postmeta} send_time ON send_time.post_id = p.ID AND send_time.meta_key = %s
-			WHERE p.post_type = %s",
+			WHERE p.post_type = %s AND p.post_status NOT IN ('trash', 'auto-draft')",
 			Post_Type::TAXONOMY,
 			'prc_email_mailchimp_campaign_status',
 			self::CAMPAIGN_SENT_STATUS,

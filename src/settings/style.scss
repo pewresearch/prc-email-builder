@@ -1,1 +1,9 @@
 // Plugin-specific settings styles (shared layout lives in @prc/components).
+
+.prc-email-builder-mandrill-webhook__url {
+	display: block;
+	padding: 8px 12px;
+	overflow-wrap: anywhere;
+	user-select: all;
+	background: #f6f7f7;
+}

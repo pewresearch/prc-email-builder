@@ -61,10 +61,11 @@ final class Newsletter_List_Catalog {
 	/**
 	 * Rows for every newsletter list. Schedules a count sync when any count is stale.
 	 *
-	 * @param array<int, array<string, mixed>> $analytics Term ID => analytics block.
+	 * @param array<int, array<string, mixed>> $analytics     Term ID => analytics block.
+	 * @param bool                             $schedule_sync False for read-only callers.
 	 * @return array<int, array<string, mixed>>
 	 */
-	public static function all( array $analytics = array() ): array {
+	public static function all( array $analytics = array(), bool $schedule_sync = true ): array {
 		$terms      = self::terms();
 		$audiences  = get_transient( Mailchimp::AUDIENCES_TRANSIENT );
 		$audiences  = is_array( $audiences ) ? $audiences : array();
@@ -94,7 +95,7 @@ final class Newsletter_List_Catalog {
 			);
 		}
 
-		if ( $needs_sync ) {
+		if ( $needs_sync && $schedule_sync ) {
 			self::schedule_sync();
 		}
 

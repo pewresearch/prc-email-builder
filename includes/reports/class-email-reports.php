@@ -241,16 +241,21 @@ class Email_Reports {
 			$since_mysql = self::iso_to_mysql( $since );
 			$agg         = Mandrill_Event_Ledger::aggregate( $post_id, $since_mysql );
 			$tracked     = (int) ( $agg['tracked_recipients'] ?? 0 );
+			$observed    = $tracked > 0 || self::has_engagement_events( $agg );
 			$coverage    = new Coverage(
 				$volume > 0 ? Coverage::VOLUME_COMPLETE : Coverage::VOLUME_NONE,
-				Coverage::ENGAGEMENT_FORWARD_ONLY,
+				$observed ? Coverage::ENGAGEMENT_FORWARD_ONLY : Coverage::ENGAGEMENT_NONE,
 				Coverage::AUDIENCE_FULL,
 				$since,
 				$tracked
 			);
-			$summary     = self::summary_from_ledger( $volume, $agg, true );
-			$clicks      = $agg['clicks_by_url'] ?? array();
-		} else {
+			if ( $observed ) {
+				$summary = self::summary_from_ledger( $volume, $agg, $tracked );
+				$clicks  = $agg['clicks_by_url'] ?? array();
+			}
+		}
+
+		if ( ! isset( $summary['open_rate'] ) ) {
 			$summary['open_rate']  = null;
 			$summary['click_rate'] = null;
 		}
@@ -283,41 +288,55 @@ class Email_Reports {
 	}
 
 	/**
-	 * Summary fields from ledger uniques. Rates stay null when untracked.
+	 * Whether the ledger holds any engagement event for the window.
+	 *
+	 * @param array<string, mixed> $agg Ledger aggregate.
+	 */
+	private static function has_engagement_events( array $agg ): bool {
+		foreach ( array( 'opens_total', 'clicks_total', 'bounces', 'unsubs', 'spam' ) as $key ) {
+			if ( (int) ( $agg[ $key ] ?? 0 ) > 0 ) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * Summary fields from ledger uniques.
+	 *
+	 * Rates are over tracked recipients (distinct recipients with a send event
+	 * in the window), because events cover only that window. Bounces and
+	 * rejects stay in the denominator: a reject has no send event, so removing
+	 * it would shrink the denominator below the tracked set. Rates stay null
+	 * when no recipient was tracked: events with no send event give counts but
+	 * no honest denominator.
 	 *
 	 * @param int                  $volume  Full-audience volume.
 	 * @param array<string, mixed> $agg     Ledger aggregate.
-	 * @param bool                 $tracked Whether engagement is observed.
+	 * @param int                  $tracked Distinct recipients with a send event in the window.
 	 * @return array<string, mixed>
 	 */
-	private static function summary_from_ledger( int $volume, array $agg, bool $tracked ): array {
-		$summary = array(
-			'emails_sent' => $volume,
-		);
-		if ( ! $tracked ) {
-			$summary['open_rate']  = null;
-			$summary['click_rate'] = null;
-			return $summary;
-		}
-
+	private static function summary_from_ledger( int $volume, array $agg, int $tracked ): array {
 		$opens_unique  = (int) ( $agg['opens_unique'] ?? 0 );
 		$clicks_unique = (int) ( $agg['clicks_unique'] ?? 0 );
 		$bounces       = (int) ( $agg['bounces'] ?? 0 );
-		$denom         = $volume;
-		if ( $bounces > 0 && $denom > $bounces ) {
-			$denom = $denom - $bounces;
+		$summary       = array(
+			'emails_sent'   => $volume,
+			'opens_total'   => (int) ( $agg['opens_total'] ?? 0 ),
+			'opens_unique'  => $opens_unique,
+			'clicks_total'  => (int) ( $agg['clicks_total'] ?? 0 ),
+			'clicks_unique' => $clicks_unique,
+			'bounces_hard'  => $bounces,
+			'bounces_soft'  => 0,
+			'unsubscribes'  => (int) ( $agg['unsubs'] ?? 0 ),
+			'abuse_reports' => (int) ( $agg['spam'] ?? 0 ),
+			'open_rate'     => null,
+			'click_rate'    => null,
+		);
+		if ( $tracked > 0 ) {
+			$summary['open_rate']  = min( 1.0, $opens_unique / $tracked );
+			$summary['click_rate'] = min( 1.0, $clicks_unique / $tracked );
 		}
-
-		$summary['opens_total']   = (int) ( $agg['opens_total'] ?? 0 );
-		$summary['opens_unique']  = $opens_unique;
-		$summary['clicks_total']  = (int) ( $agg['clicks_total'] ?? 0 );
-		$summary['clicks_unique'] = $clicks_unique;
-		$summary['bounces_hard']  = $bounces;
-		$summary['bounces_soft']  = 0;
-		$summary['unsubscribes']  = (int) ( $agg['unsubs'] ?? 0 );
-		$summary['abuse_reports'] = (int) ( $agg['spam'] ?? 0 );
-		$summary['open_rate']     = $denom > 0 ? min( 1.0, $opens_unique / $denom ) : 0.0;
-		$summary['click_rate']    = $denom > 0 ? min( 1.0, $clicks_unique / $denom ) : 0.0;
 
 		return $summary;
 	}

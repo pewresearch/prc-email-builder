@@ -417,6 +417,15 @@ class Mandrill_Event_Ledger {
 	}
 
 	/**
+	 * Full webhook URL for this site, with its key. Register it in Mandrill.
+	 *
+	 * The key is a secret. Show the URL to administrators only.
+	 */
+	public static function webhook_url(): string {
+		return add_query_arg( 'key', self::webhook_key(), rest_url( 'prc-email-builder/v1/mandrill-webhook' ) );
+	}
+
+	/**
 	 * Whether the request key matches the stored webhook key.
 	 *
 	 * @param string $provided Incoming key.

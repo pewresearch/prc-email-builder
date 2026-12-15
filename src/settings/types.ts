@@ -17,6 +17,7 @@ export interface Settings {
 	connected: boolean;
 	api_key_via_constant: boolean;
 	mandrill_configured: boolean;
+	mandrill_webhook_url: string;
 	automation_default_send_window: AutomationSendWindow;
 }
 
