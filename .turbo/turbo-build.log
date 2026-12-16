@@ -1,6 +1,6 @@
 
 > @prc/email-builder@1.11.0 build
-> wp-scripts build --webpack-copy-php && wp-scripts build-blocks-manifest && wp-scripts build --config webpack.settings.config.js && wp-scripts build --config webpack.admin-dataview.config.js && wp-scripts build --config webpack.fields.config.js
+> wp-scripts build --webpack-copy-php && wp-scripts build-blocks-manifest && wp-scripts build --config webpack.settings.config.js && wp-scripts build --config webpack.admin-dataview.config.js && wp-scripts build --config webpack.fields.config.js && wp-scripts build --config webpack.training.config.js
 
 Browserslist: browsers data (caniuse-lite) is 8 months old. Please run:
   npx update-browserslist-db@latest
@@ -10,7 +10,7 @@ assets by path [1m[32mcampaign-query/[39m[22m 1.6 KiB 3 assets
 assets by path [1m[32mlatest-campaign-query/[39m[22m 1.61 KiB 3 assets
 assets by status [1m[33m2.01 MiB[39m[22m [1m[33m[big][39m[22m 2 assets
 assets by chunk 5.42 KiB (name: campaign-email-preview/index) 2 assets
-assets by path [1m[32mform-action/[39m[22m 2.87 KiB 2 assets
+assets by path [1m[32mform-action/[39m[22m 2.88 KiB 2 assets
 assets by path [1m[32msubscription-bits/[39m[22m 1.81 KiB
   asset [1m[32msubscription-bits/index.js[39m[22m 1.63 KiB [1m[32m[emitted][39m[22m [1m[32m[minimized][39m[22m (name: subscription-bits/index)
   asset [1m[32msubscription-bits/index.asset.php[39m[22m 187 bytes [1m[32m[emitted][39m[22m (name: subscription-bits/index)
@@ -57,7 +57,7 @@ Entrypoints:
 You can limit the size of your bundles by using import() or require.ensure to lazy load some parts of your application.
 For more info visit https://webpack.js.org/guides/code-splitting/[39m[22m
 
-webpack 5.106.2 compiled with [1m[33m3 warnings[39m[22m in 93080 ms
+webpack 5.106.2 compiled with [1m[33m3 warnings[39m[22m in 77151 ms
 Block metadata PHP file generated at: build/blocks-manifest.php
 Browserslist: browsers data (caniuse-lite) is 8 months old. Please run:
   npx update-browserslist-db@latest
@@ -79,7 +79,7 @@ runtime modules 2.51 KiB 3 modules
 built modules 9.29 KiB (javascript) 154 bytes (css/mini-extract) [1m[33m[built][39m[22m
   [1m./src/settings/index.tsx + 8 modules[39m[22m 9.29 KiB [1m[31m[not cacheable][39m[22m [1m[33m[built][39m[22m [1m[33m[code generated][39m[22m
   css ../../node_modules/css-loader/dist/cjs.js??ruleSet[1].rules[3].use[1]!../../node_modules/postcss-loader/dist/cjs.js??ruleSet[1].rules[3].use[2]!../../node_modules/sass-loader/dist/cjs.js??ruleSet[1].rules[3].use[3]![1m./src/settings/style.scss[39m[22m 154 bytes [1m[33m[built][39m[22m [1m[33m[code generated][39m[22m
-webpack 5.106.2 compiled [1m[32msuccessfully[39m[22m in 3565 ms
+webpack 5.106.2 compiled [1m[32msuccessfully[39m[22m in 2152 ms
 Browserslist: browsers data (caniuse-lite) is 8 months old. Please run:
   npx update-browserslist-db@latest
   Why you should do it regularly: https://github.com/browserslist/update-db#readme
@@ -96,7 +96,7 @@ built modules 113 KiB (javascript) 6.59 KiB (css/mini-extract) [1m[33m[built]
   [1m./src/admin-dataview/index.tsx + 48 modules[39m[22m 113 KiB [1m[31m[not cacheable][39m[22m [1m[33m[built][39m[22m [1m[33m[code generated][39m[22m
   css ../../node_modules/css-loader/dist/cjs.js??ruleSet[1].rules[3].use[1]!../../node_modules/postcss-loader/dist/cjs.js??ruleSet[1].rules[3].use[2]!../../node_modules/sass-loader/dist/cjs.js??ruleSet[1].rules[3].use[3]![1m./src/library/style.scss[39m[22m 1.94 KiB [1m[33m[built][39m[22m [1m[33m[code generated][39m[22m
   css ../../node_modules/css-loader/dist/cjs.js??ruleSet[1].rules[3].use[1]!../../node_modules/postcss-loader/dist/cjs.js??ruleSet[1].rules[3].use[2]!../../node_modules/sass-loader/dist/cjs.js??ruleSet[1].rules[3].use[3]![1m./src/sidebar/engagement/style.scss[39m[22m 4.65 KiB [1m[33m[built][39m[22m [1m[33m[code generated][39m[22m
-webpack 5.106.2 compiled [1m[32msuccessfully[39m[22m in 6945 ms
+webpack 5.106.2 compiled [1m[32msuccessfully[39m[22m in 4767 ms
 Browserslist: browsers data (caniuse-lite) is 8 months old. Please run:
   npx update-browserslist-db@latest
   Why you should do it regularly: https://github.com/browserslist/update-db#readme
@@ -104,4 +104,13 @@ asset [1m[32mindex.js[39m[22m 4.39 KiB [1m[32m[emitted][39m[22m [javascr
 orphan modules 212 KiB [1m[33m[orphan][39m[22m 322 modules
 runtime modules 396 bytes 2 modules
 [1m./src/admin-dataview/fields.tsx + 8 modules[39m[22m 9.41 KiB [1m[31m[not cacheable][39m[22m [1m[33m[built][39m[22m [1m[33m[code generated][39m[22m
-webpack 5.106.2 compiled [1m[32msuccessfully[39m[22m in 2713 ms
+webpack 5.106.2 compiled [1m[32msuccessfully[39m[22m in 1694 ms
+Browserslist: browsers data (caniuse-lite) is 8 months old. Please run:
+  npx update-browserslist-db@latest
+  Why you should do it regularly: https://github.com/browserslist/update-db#readme
+asset [1m[32mindex.js[39m[22m 2.75 KiB [1m[32m[emitted][39m[22m [1m[32m[minimized][39m[22m (name: index)
+asset [1m[32mindex.asset.php[39m[22m 130 bytes [1m[32m[emitted][39m[22m (name: index)
+Entrypoint [1mindex[39m[22m 2.87 KiB = [1m[32mindex.js[39m[22m 2.75 KiB [1m[32mindex.asset.php[39m[22m 130 bytes
+orphan modules 3.39 KiB [1m[33m[orphan][39m[22m 4 modules
+[1m./src/training/index.jsx + 4 modules[39m[22m 4.16 KiB [1m[31m[not cacheable][39m[22m [1m[33m[built][39m[22m [1m[33m[code generated][39m[22m
+webpack 5.106.2 compiled [1m[32msuccessfully[39m[22m in 746 ms

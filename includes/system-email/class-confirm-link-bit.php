@@ -25,13 +25,14 @@ use function PRC\Platform\Block_Bits\register_block_bit;
  * render context as `confirm_url`, and this bit prints it as a link.
  *
  * The bit prints nothing when the context has no link: the reader did not tick
- * the box, is signed in and already subscribed, was throttled, or the
- * confirmation flag is off. The editor-saved span has no text, so the email
+ * the box, is signed in and already subscribed, was throttled, the signup
+ * subscribes at once (single opt-in), or the confirmation flag is off. The editor-saved span has no text, so the email
  * has no stray placeholder in those cases.
  *
- * A system email with the signup box and no bit still works. The form handler
- * sends the reader a short separate confirmation email instead. This class
- * also answers the editor's question, "does this email have the bit?".
+ * A system email with the signup box and no bit still works while a click is
+ * needed. The form handler sends the reader a short separate confirmation email
+ * instead. This class also answers the editor's question, "does this email
+ * have the bit?", and "does a signup wait for a click?".
  */
 class Confirm_Link_Bit extends Email_Span_Bit {
 	public const NAME = 'prc-email-builder/confirm-link';
@@ -45,6 +46,13 @@ class Confirm_Link_Bit extends Email_Span_Bit {
 	 * The hand-off filter that User Accounts answers while confirmation is on.
 	 */
 	public const SIGNUP_FILTER = 'prc_platform_newsletter_signup';
+
+	/**
+	 * The question filter: does a signed-out signup wait for a click?
+	 *
+	 * User Accounts answers it. With single opt-in on, the answer is false.
+	 */
+	public const REQUIRES_CLICK_FILTER = 'prc_platform_newsletter_signup_requires_click';
 
 	public const ROUTE = '/system-email-confirm-link';
 
@@ -146,15 +154,29 @@ class Confirm_Link_Bit extends Email_Span_Bit {
 	}
 
 	/**
-	 * Whether newsletter signups are confirmed by email now.
+	 * Whether User Accounts handles newsletter signups now.
 	 *
-	 * User Accounts answers the hand-off filter only while its flag is on, so
-	 * an answerer is the signal, and Email Builder needs no User Accounts class.
+	 * User Accounts answers the hand-off filter only while one of its signup
+	 * flags is on, so an answerer is the signal, and Email Builder needs no
+	 * User Accounts class. It does not say whether the reader must click.
 	 *
 	 * @return bool
 	 */
 	public static function confirmation_active(): bool {
 		return false !== has_filter( self::SIGNUP_FILTER );
+	}
+
+	/**
+	 * Whether a signed-out signup waits for a click on a confirm link.
+	 *
+	 * False while User Accounts subscribes at once (single opt-in), and false
+	 * with no handler. A handler that does not answer the question counts as
+	 * "waits for a click", the behavior from before single opt-in.
+	 *
+	 * @return bool
+	 */
+	public static function requires_click(): bool {
+		return self::confirmation_active() && true === apply_filters( self::REQUIRES_CLICK_FILTER, true );
 	}
 
 	/**
@@ -188,7 +210,7 @@ class Confirm_Link_Bit extends Email_Span_Bit {
 	 * Tell the editor whether a form's system email needs a warning.
 	 *
 	 * @param WP_REST_Request $request Request with `system_email_key` or `post_id`.
-	 * @return WP_REST_Response|WP_Error `{ confirmation, found, has_confirm_link }`.
+	 * @return WP_REST_Response|WP_Error `{ confirmation, requires_click, found, has_confirm_link }`.
 	 */
 	public function check( WP_REST_Request $request ): WP_REST_Response|WP_Error {
 		$post_id = (int) $request->get_param( 'post_id' );
@@ -204,6 +226,7 @@ class Confirm_Link_Bit extends Email_Span_Bit {
 		return new WP_REST_Response(
 			array(
 				'confirmation'     => self::confirmation_active(),
+				'requires_click'   => self::requires_click(),
 				'found'            => $post instanceof WP_Post,
 				'has_confirm_link' => $post instanceof WP_Post && self::post_has_bit( $post ),
 			),

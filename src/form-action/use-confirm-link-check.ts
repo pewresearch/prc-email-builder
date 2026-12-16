@@ -7,6 +7,7 @@ import { useEffect, useState } from '@wordpress/element';
 
 type ConfirmLinkCheck = {
 	confirmation: boolean;
+	requires_click: boolean;
 	found: boolean;
 	has_confirm_link: boolean;
 };
@@ -16,9 +17,10 @@ const CHECK_PATH = '/prc-email-builder/v1/system-email-confirm-link';
 /**
  * Whether the system email a form sends needs the confirm-link warning.
  *
- * The warning shows only when newsletter confirmation is on, the form has the
- * signup box, and the email the form names has no confirm-link bit. A form
- * that picks its email at send time names none, so it gets no warning.
+ * The warning shows only when a newsletter signup waits for a click (single
+ * opt-in is off), the form has the signup box, and the email the form names
+ * has no confirm-link bit. A form that picks its email at send time names
+ * none, so it gets no warning.
  *
  * @param hasSignupBox   Whether the form has the newsletter signup box.
  * @param systemEmailKey Authored `system_email_key` value, or ''.
@@ -45,7 +47,7 @@ export default function useConfirmLinkCheck(
 			.then((check) => {
 				if (!cancelled) {
 					setMissing(
-						check.confirmation &&
+						check.requires_click &&
 							check.found &&
 							!check.has_confirm_link
 					);

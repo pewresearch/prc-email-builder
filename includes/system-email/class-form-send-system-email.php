@@ -43,8 +43,10 @@ use WP_Error;
  *   7. handles the newsletter signup box. With User Accounts confirmation on,
  *      the signup waits for a click: the confirm link goes into the email when
  *      the template has the {@see Confirm_Link_Bit}, else a separate
- *      confirmation email follows the send. With the flag off the submitter is
- *      subscribed directly after the send
+ *      confirmation email follows the send. With User Accounts single opt-in
+ *      on, a new address is subscribed at once and the template needs no bit;
+ *      only an address that left before gets a separate confirmation email.
+ *      With both flags off the submitter is subscribed directly after the send
  *
  * Resolution by `system_email_key` uses the published newsletter's
  * post slug (see {@see Post_Type::get_by_system_email_key()}),
@@ -372,7 +374,7 @@ class Form_Send_System_Email {
 			'message' => __( 'Check your inbox — your email is on its way.', 'prc-email-builder' ),
 		);
 		if ( null !== $newsletter_signup ) {
-			$response['newsletter_signup'] = $newsletter_signup;
+			$response['newsletter_signup'] = null !== $signup['delivery'] ? $this->visitor_outcome( $newsletter_signup ) : $newsletter_signup;
 		}
 
 		return new WP_REST_Response( $response, 200 );
@@ -618,8 +620,12 @@ class Form_Send_System_Email {
 	 *
 	 * With User Accounts confirmation on, the signup waits for a click. The
 	 * confirm link is `link` delivery when the email has the confirm-link bit,
-	 * and `mail` delivery, a separate short email, when it does not. With the
-	 * flag off the signup is the legacy direct subscribe, after the send.
+	 * and `mail` delivery, a separate short email, when it does not.
+	 *
+	 * With single opt-in on, the click is not needed for a new address, so the
+	 * email needs no bit and the hand-off is always `mail`. User Accounts mails
+	 * only an address that left before. With no handler the signup is the
+	 * legacy direct subscribe, after the send.
 	 *
 	 * @param array $form_fields Submitted form fields.
 	 * @param int   $post_id     Resolved newsletter post ID.
@@ -644,7 +650,7 @@ class Form_Send_System_Email {
 		}
 
 		$plan['target']   = $target;
-		$plan['delivery'] = Confirm_Link_Bit::post_has_bit( $post_id ) ? 'link' : 'mail';
+		$plan['delivery'] = Confirm_Link_Bit::requires_click() && Confirm_Link_Bit::post_has_bit( $post_id ) ? 'link' : 'mail';
 		return $plan;
 	}
 
@@ -698,14 +704,38 @@ class Form_Send_System_Email {
 	/**
 	 * The `newsletter_signup` outcome for a hand-off answer.
 	 *
+	 * User Accounts tells a server-side caller what happened in `outcome`
+	 * (`subscribed`, `pending` or `skipped`), because its `status` is the one
+	 * neutral value for every signup under single opt-in. An answer with no
+	 * `outcome` is from confirmation mode, where `status` is the truth.
+	 *
 	 * @param array<string, mixed>|WP_Error|null $reply Hand-off answer.
-	 * @return 'pending'|'subscribed'|'failed'
+	 * @return 'pending'|'subscribed'|'skipped'|'failed'
 	 */
 	private function confirmation_outcome( $reply ): string {
 		if ( ! is_array( $reply ) ) {
 			return 'failed';
 		}
+		$outcome = $reply['outcome'] ?? null;
+		if ( in_array( $outcome, array( 'subscribed', 'pending', 'skipped' ), true ) ) {
+			return $outcome;
+		}
 		return 'subscribed' === ( $reply['status'] ?? '' ) ? 'subscribed' : 'pending';
+	}
+
+	/**
+	 * The `newsletter_signup` value the browser gets.
+	 *
+	 * With single opt-in on, the response goes to the visitor, so it must not
+	 * tell a new address from one that left or bounced. Every handled signup
+	 * reads `subscribed`. The form response row keeps the real outcome. A
+	 * failure is a server error and stays `failed`.
+	 *
+	 * @param string $outcome Outcome from {@see confirmation_outcome()}.
+	 * @return string
+	 */
+	private function visitor_outcome( string $outcome ): string {
+		return 'failed' === $outcome || Confirm_Link_Bit::requires_click() ? $outcome : 'subscribed';
 	}
 
 	/**

@@ -91,7 +91,7 @@ class Plugin {
 		require_once $includes . 'class-settings.php';
 		require_once $includes . 'class-send-status.php';
 		require_once $includes . 'class-email-lists.php';
-		require_once $includes . 'class-tours.php';
+		require_once $includes . 'class-training.php';
 		require_once $includes . 'class-preview.php';
 		require_once $includes . 'class-public-email-preview.php';
 		require_once $includes . 'class-campaign-email-preview.php';
@@ -227,7 +227,7 @@ class Plugin {
 		new System_Email_Send_Log( $this->loader );
 		new Settings( $this->loader );
 		new Email_Lists( $this->loader );
-		new Tours( $this->loader );
+		new Training( $this->loader );
 		new Preview( $this->loader );
 		new Public_Email_Preview( $this->loader );
 		new Campaign_Email_Preview( $this->loader );
