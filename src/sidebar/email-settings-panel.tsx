@@ -10,7 +10,9 @@ import {
 	Notice,
 	__experimentalVStack as VStack,
 } from '@wordpress/components';
+import { TrainingAnchor } from '@prc/training';
 
+import { ANCHORS } from '../training/anchors';
 import { PreviewModal } from './preview/preview-modal';
 import {
 	useNewsletterMeta,
@@ -37,7 +39,7 @@ function SettingsPanel() {
 			name="prc-email-builder-settings"
 			title={__('Email Settings', 'prc-email-builder')}
 		>
-			<div data-prc-tour="email-settings">
+			<TrainingAnchor id={ANCHORS.emailSettings}>
 				<VStack spacing={3}>
 					<InboxSubjectAI
 						postId={postId ?? 0}
@@ -53,9 +55,13 @@ function SettingsPanel() {
 						onApply={setPreviewText}
 					/>
 
-					{isCampaign && <CampaignListControl />}
+					{isCampaign && (
+						<TrainingAnchor id={ANCHORS.newsletterList}>
+							<CampaignListControl />
+						</TrainingAnchor>
+					)}
 				</VStack>
-			</div>
+			</TrainingAnchor>
 		</PluginDocumentSettingPanel>
 	);
 }

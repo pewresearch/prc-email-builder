@@ -4,9 +4,17 @@
 import { __ } from '@wordpress/i18n';
 
 /**
+ * Internal Dependencies
+ */
+import { ANCHORS } from './anchors';
+
+/**
  * Steps of the "Create and send a campaign" module. The first step is on the
  * campaigns list. The other steps are in the campaign editor, so the module
  * continues there after the user creates a campaign.
+ *
+ * Steps point at anchors that Email Builder renders. The Publish step and
+ * the selector fallbacks target core editor markup, which has no anchors.
  *
  * @param {Object} screens        Screens from PHP (`Training::screens()`).
  * @param {Object} screens.list   The campaigns list.
@@ -22,7 +30,7 @@ export function campaignSteps({ list, editor }) {
 				'Pick a newsletter list to start from its pattern, or choose Create blank.',
 				'prc-email-builder'
 			),
-			selector: '[data-prc-tour="email-create-campaign"]',
+			anchor: ANCHORS.createCampaign,
 			advanceOnClick: true,
 			side: 'bottom',
 			screens: [list],
@@ -34,9 +42,8 @@ export function campaignSteps({ list, editor }) {
 				'Start from a pattern, or continue with a blank canvas. This step is skipped when you started from a list pattern.',
 				'prc-email-builder'
 			),
-			selector:
-				'[data-prc-tour="email-pattern-selector"], .prc-email-pattern-selector__modal .dataviews-wrapper',
-			clickOnNext: '[data-prc-tour="email-pattern-selector-dismiss"]',
+			anchor: ANCHORS.patternSelector,
+			clickOnNext: { anchor: ANCHORS.patternSelectorDismiss },
 			advanceWhenGone: true,
 			side: 'bottom',
 			screens: [editor],
@@ -48,7 +55,6 @@ export function campaignSteps({ list, editor }) {
 				'Add content in the canvas like any post. Use the inserter to add blocks.',
 				'prc-email-builder'
 			),
-			selector: null,
 			side: 'bottom',
 			screens: [editor],
 		},
@@ -59,8 +65,9 @@ export function campaignSteps({ list, editor }) {
 				'Open Email Preview from the View menu to check subject, preview text, and the rendered email.',
 				'prc-email-builder'
 			),
-			selector:
-				'[data-prc-tour="email-preview-menu"], [data-prc-tour="email-preview"], [aria-label*="Email Preview"]',
+			// The View menu item, or the open preview modal.
+			anchor: ANCHORS.preview,
+			selector: '[aria-label*="Email Preview"]',
 			waitMs: 8000,
 			side: 'bottom',
 			screens: [editor],
@@ -72,8 +79,7 @@ export function campaignSteps({ list, editor }) {
 				'Set the newsletter list in Email Settings. Audience and segment then follow that list.',
 				'prc-email-builder'
 			),
-			selector:
-				'[data-prc-tour="email-newsletter-list"], [data-prc-tour="email-settings"]',
+			anchor: ANCHORS.newsletterList,
 			side: 'left',
 			screens: [editor],
 		},
@@ -84,8 +90,9 @@ export function campaignSteps({ list, editor }) {
 				'Audience and segment live in Campaign Setup. Create Mailchimp draft does not send. Send now queues a 10-minute send you can cancel. Do not send from this tour.',
 				'prc-email-builder'
 			),
-			selector:
-				'[data-prc-tour="email-send"], button[aria-label="Campaign Setup"]',
+			anchor: ANCHORS.campaignSetup,
+			// Core's pinned sidebar button, when the sidebar is closed.
+			selector: 'button[aria-label="Campaign Setup"]',
 			side: 'left',
 			disableActiveInteraction: true,
 			screens: [editor],

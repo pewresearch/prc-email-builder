@@ -12,7 +12,9 @@ import {
 	Spinner,
 } from '@wordpress/components';
 import { decodeEntities } from '@wordpress/html-entities';
+import { TrainingAnchor } from '@prc/training';
 import { useEmailPatterns } from '../../sidebar/pattern-selector/use-email-patterns';
+import { ANCHORS } from '../../training/anchors';
 import { createCampaignDraft } from '../create-campaign-draft';
 import { getEmailConfig } from '../types';
 
@@ -131,13 +133,13 @@ export default function CreateCampaignDropdown() {
 
 	if (isCreating) {
 		return (
-			<div
+			<TrainingAnchor
+				id={ANCHORS.createCampaign}
 				className="prc-email-library-create-campaign is-busy"
-				data-prc-tour="email-create-campaign"
 			>
 				<Spinner />
 				<span>{__('Creating draft…', 'prc-email-builder')}</span>
-			</div>
+			</TrainingAnchor>
 		);
 	}
 
@@ -146,9 +148,9 @@ export default function CreateCampaignDropdown() {
 		: __('Create new', 'prc-email-builder');
 
 	return (
-		<div
+		<TrainingAnchor
+			id={ANCHORS.createCampaign}
 			className="prc-email-library-create-campaign"
-			data-prc-tour="email-create-campaign"
 		>
 			{error ? (
 				<Notice
@@ -232,6 +234,6 @@ export default function CreateCampaignDropdown() {
 					</>
 				)}
 			</DropdownMenu>
-		</div>
+		</TrainingAnchor>
 	);
 }

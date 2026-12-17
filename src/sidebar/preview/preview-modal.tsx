@@ -21,6 +21,9 @@ import {
 	__experimentalToggleGroupControlOption as ToggleGroupControlOption,
 } from '@wordpress/components';
 import { copy, update } from '@wordpress/icons';
+import { TrainingAnchor } from '@prc/training';
+
+import { ANCHORS } from '../../training/anchors';
 
 import { usePreview } from './use-preview';
 import type { PreviewData } from './use-preview';
@@ -292,9 +295,9 @@ export function PreviewModal({
 				/>
 			}
 		>
-			<div
+			<TrainingAnchor
+				id={ANCHORS.preview}
 				className="prc-email-preview__layout"
-				data-prc-tour="email-preview"
 			>
 				{/* Zone 1: Inbox metadata bar */}
 				<InboxBar data={data} />
@@ -426,7 +429,7 @@ export function PreviewModal({
 					testEmails={testEmails}
 					onTestEmailsChange={onTestEmailsChange}
 				/>
-			</div>
+			</TrainingAnchor>
 		</Modal>
 	);
 }

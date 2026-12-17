@@ -17,7 +17,9 @@ import {
 	__experimentalConfirmDialog as ConfirmDialog,
 } from '@wordpress/components';
 import { send } from '@wordpress/icons';
+import { TrainingAnchor } from '@prc/training';
 
+import { ANCHORS } from '../../training/anchors';
 import {
 	config,
 	useNewsletterMeta,
@@ -71,9 +73,9 @@ export function SendSidebar() {
 				{title}
 			</PluginSidebarMoreMenuItem>
 			<PluginSidebar name={SIDEBAR_NAME} title={title} icon={send}>
-				<div data-prc-tour="email-send">
+				<TrainingAnchor id={ANCHORS.campaignSetup}>
 					<SendPanel postId={postId} />
-				</div>
+				</TrainingAnchor>
 			</PluginSidebar>
 		</>
 	);

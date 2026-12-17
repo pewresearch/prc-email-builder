@@ -27,7 +27,9 @@ import {
 } from '@wordpress/components';
 import { DataViews } from '@wordpress/dataviews';
 import { store as editorStore } from '@wordpress/editor';
+import { TrainingAnchor } from '@prc/training';
 
+import { ANCHORS } from '../../training/anchors';
 import {
 	dismissPatternSelector,
 	isBlankEmailContent,
@@ -311,9 +313,9 @@ function PatternPicker({
 
 			<div className="prc-email-pattern-selector__actions">
 				<Button
+					__next40pxDefaultSize
 					variant="tertiary"
 					onClick={onDismiss}
-					data-prc-tour="email-pattern-selector-dismiss"
 				>
 					{dismissLabel}
 				</Button>
@@ -376,15 +378,17 @@ export function EmailPatternPickerModal({
 			shouldCloseOnClickOutside={shouldCloseOnClickOutside}
 			shouldCloseOnEsc={shouldCloseOnEsc}
 		>
-			<div data-prc-tour="email-pattern-selector">
-				<button
+			<TrainingAnchor id={ANCHORS.patternSelector}>
+				{/* The training's Next clicks this to skip the picker. */}
+				<TrainingAnchor
+					as="button"
+					id={ANCHORS.patternSelectorDismiss}
 					type="button"
 					hidden
-					data-prc-tour="email-pattern-selector-dismiss"
 					onClick={handleRequestClose}
 				>
 					{dismissLabel}
-				</button>
+				</TrainingAnchor>
 				{externalError && (
 					<Notice status="error" isDismissible={false}>
 						{externalError}
@@ -408,7 +412,7 @@ export function EmailPatternPickerModal({
 						includeBlank={includeBlank}
 					/>
 				)}
-			</div>
+			</TrainingAnchor>
 		</Modal>
 	);
 }
